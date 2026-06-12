@@ -1,0 +1,21 @@
+[project]
+name = "wikimemory-py"
+version = "0.1.0"
+description = "Python utilities and examples for WikiMemory, managed with uv."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "iii-sdk",
+]
+
+[project.scripts]
+wikimemory-quickstart = "wikimemory_py.quickstart:main"
+wikimemory-observe = "wikimemory_py.observe_and_recall:main"
+wikimemory-survey = "wikimemory_py.web_survey:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["wikimemory_py"]

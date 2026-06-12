@@ -86,6 +86,92 @@ type MarkdownDoc = {
   uploaded?: boolean;
 };
 
+type SurveyItem = {
+  title: string;
+  summary: string;
+  url: string;
+  source: string;
+  year?: string;
+};
+
+type SurveyResponseBody = {
+  topic: string;
+  generatedAt: string;
+  overview: SurveyItem[];
+  papers: SurveyItem[];
+  references: SurveyItem[];
+  warnings?: string[];
+};
+
+type SurveyPaperImportPayload = {
+  title?: string;
+  summary?: string;
+  url?: string;
+  source?: string;
+  year?: string;
+  topic?: string;
+};
+
+const SURVEY_TEXT_LIMIT = 240;
+const DEFAULT_SURVEY_TOPIC = "LLM memory for research workflows";
+const DEFAULT_SURVEY_RESPONSE: SurveyResponseBody = {
+  topic: DEFAULT_SURVEY_TOPIC,
+  generatedAt: "2026-06-12T05:00:00.000Z",
+  overview: [
+    {
+      title: "AI agent",
+      summary:
+        "Language-model agents often combine memory, planning, and tool use. This makes them a useful starting point for explaining long-term research workflows.",
+      url: "https://en.wikipedia.org/?curid=78823217",
+      source: "Wikipedia",
+    },
+    {
+      title: "ChatGPT",
+      summary:
+        "Large language models provide the interactive layer, but durable memory and provenance are what make a research workspace reusable across sessions.",
+      url: "https://en.wikipedia.org/?curid=72417803",
+      source: "Wikipedia",
+    },
+  ],
+  papers: [
+    {
+      title: "Distilling Feedback into Memory-as-a-Tool",
+      summary:
+        "Turns temporary critiques into retrievable guidelines through a file-based memory system and agent-controlled tool calls.",
+      url: "http://arxiv.org/abs/2601.05960v2",
+      source: "arXiv",
+      year: "2026",
+    },
+    {
+      title: "Governed Memory: A Production Architecture for Multi-Agent Workflows",
+      summary:
+        "Frames shared-memory governance as a first-class systems problem for multi-agent workflows, directly relevant to research workbench design.",
+      url: "http://arxiv.org/abs/2603.17787v1",
+      source: "arXiv",
+      year: "2026",
+    },
+  ],
+  references: [
+    {
+      title:
+        "Guidance for Researchers and Peer-reviewers on the Ethical Use of Large Language Models (LLM) in Scientific Research Workflows",
+      summary:
+        "Crossref-indexed reference seed focused on responsible use of LLMs in scientific workflows.",
+      url: "https://doi.org/10.31219/osf.io/6uh8p",
+      source: "Crossref",
+      year: "2023",
+    },
+    {
+      title: "AI Eval Forge: Mixed-Check Regression Testing for LLM and Agent Workflows",
+      summary:
+        "Useful follow-up source for evaluation and workflow validation when positioning WikiMemory as a research platform.",
+      url: "https://doi.org/10.2139/ssrn.6720559",
+      source: "Crossref",
+      year: "2026",
+    },
+  ],
+};
+
 function parseOptionalInt(raw: unknown): number | undefined {
   if (raw === undefined || raw === null || raw === "") return undefined;
   const n = typeof raw === "number" ? raw : parseInt(String(raw), 10);
@@ -201,6 +287,128 @@ function parseOptionalModelName(value: unknown): string | undefined | null {
 
 function clipText(text: string, maxChars: number): string {
   return text.length <= maxChars ? text : `${text.slice(0, maxChars)}\n[truncated]`;
+}
+
+function stripHtml(text: string): string {
+  return text.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+}
+
+function decodeXml(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function clampSurveyText(text: string): string {
+  if (text.length <= SURVEY_TEXT_LIMIT) return text;
+  return `${text.slice(0, SURVEY_TEXT_LIMIT - 1).trimEnd()}...`;
+}
+
+function extractXmlTag(input: string, tag: string): string {
+  const match = input.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "i"));
+  return match?.[1]?.trim() || "";
+}
+
+async function fetchWikipediaSurvey(topic: string): Promise<SurveyItem[]> {
+  const url = new URL("https://en.wikipedia.org/w/api.php");
+  url.searchParams.set("action", "query");
+  url.searchParams.set("list", "search");
+  url.searchParams.set("format", "json");
+  url.searchParams.set("utf8", "1");
+  url.searchParams.set("origin", "*");
+  url.searchParams.set("srlimit", "4");
+  url.searchParams.set("srsearch", topic);
+
+  const response = await fetch(url, {
+    headers: { accept: "application/json", "user-agent": "WikiMemory/1.0" },
+  });
+  if (!response.ok) throw new Error(`Wikipedia ${response.status}`);
+
+  const data = (await response.json()) as {
+    query?: { search?: Array<{ title: string; snippet: string; pageid: number }> };
+  };
+
+  return (data.query?.search || []).map((item) => ({
+    title: item.title,
+    summary: clampSurveyText(stripHtml(item.snippet)),
+    url: `https://en.wikipedia.org/?curid=${item.pageid}`,
+    source: "Wikipedia",
+  }));
+}
+
+async function fetchArxivSurvey(topic: string): Promise<SurveyItem[]> {
+  const url = new URL("https://export.arxiv.org/api/query");
+  url.searchParams.set("search_query", `all:${topic}`);
+  url.searchParams.set("start", "0");
+  url.searchParams.set("max_results", "4");
+  url.searchParams.set("sortBy", "relevance");
+  url.searchParams.set("sortOrder", "descending");
+
+  const response = await fetch(url, {
+    headers: { accept: "application/atom+xml", "user-agent": "WikiMemory/1.0" },
+  });
+  if (!response.ok) throw new Error(`arXiv ${response.status}`);
+
+  const xml = await response.text();
+  return xml
+    .split("<entry>")
+    .slice(1)
+    .map((entry) => {
+      const title = decodeXml(extractXmlTag(entry, "title"));
+      const summary = clampSurveyText(
+        decodeXml(extractXmlTag(entry, "summary")).replace(/\s+/g, " "),
+      );
+      const link = decodeXml(extractXmlTag(entry, "id"));
+      const year = extractXmlTag(entry, "published").slice(0, 4);
+      return { title, summary, url: link, source: "arXiv", year };
+    })
+    .filter((item) => item.title && item.url);
+}
+
+async function fetchCrossrefSurvey(topic: string): Promise<SurveyItem[]> {
+  const url = new URL("https://api.crossref.org/works");
+  url.searchParams.set("query.bibliographic", topic);
+  url.searchParams.set("rows", "4");
+  url.searchParams.set("select", "title,URL,DOI,published,created,container-title");
+
+  const response = await fetch(url, {
+    headers: { accept: "application/json", "user-agent": "WikiMemory/1.0" },
+  });
+  if (!response.ok) throw new Error(`Crossref ${response.status}`);
+
+  const data = (await response.json()) as {
+    message?: {
+      items?: Array<{
+        title?: string[];
+        URL?: string;
+        DOI?: string;
+        "container-title"?: string[];
+        created?: { "date-parts"?: number[][] };
+        published?: { "date-parts"?: number[][] };
+      }>;
+    };
+  };
+
+  return (data.message?.items || []).map((item) => {
+    const year =
+      item.published?.["date-parts"]?.[0]?.[0] ||
+      item.created?.["date-parts"]?.[0]?.[0];
+    const container = item["container-title"]?.[0];
+    return {
+      title: item.title?.[0] || item.DOI || "Untitled reference",
+      summary: clampSurveyText(
+        container
+          ? `Indexed by Crossref. Journal / venue: ${container}.`
+          : "Indexed by Crossref. Suitable as a follow-up reference seed.",
+      ),
+      url: item.URL || (item.DOI ? `https://doi.org/${item.DOI}` : "#"),
+      source: "Crossref",
+      year: year ? String(year) : undefined,
+    };
+  });
 }
 
 function renderAskSystemPrompt(): string {
@@ -382,6 +590,101 @@ function normalizeImportedMarkdownRelPath(filePath: string | undefined | null): 
     return normalized;
   }
   return null;
+}
+
+function slugifyForUpload(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64) || "paper";
+}
+
+function deriveArxivPdfUrl(url: string): string | null {
+  const trimmed = url.trim();
+  const absMatch = trimmed.match(/https?:\/\/(?:export\.)?arxiv\.org\/abs\/([0-9]{4}\.[0-9]{4,5}(?:v[0-9]+)?)/i);
+  if (absMatch) return `https://arxiv.org/pdf/${absMatch[1]}.pdf`;
+  const pdfMatch = trimmed.match(/https?:\/\/(?:export\.)?arxiv\.org\/pdf\/([0-9]{4}\.[0-9]{4,5}(?:v[0-9]+)?)\.pdf/i);
+  if (pdfMatch) return `https://arxiv.org/pdf/${pdfMatch[1]}.pdf`;
+  return null;
+}
+
+async function ingestUploadedDocument(opts: {
+  sdk: ISdk;
+  kv: StateKV;
+  filename: string;
+  buffer: Buffer;
+  type?: string;
+  concepts?: string[];
+  chunkChars?: unknown;
+  maxChunksPerFile?: unknown;
+  prependMarkdown?: string;
+}): Promise<{
+  success: true;
+  filename: string;
+  storedPath: string;
+  ingested: Record<string, unknown>;
+  graph: Record<string, unknown>;
+}> {
+  const originalExt = extname(opts.filename).toLowerCase();
+  const allowedExts = [".pdf", ".docx", ".pptx", ".md", ".markdown", ".txt", ".csv", ".json"];
+  if (!allowedExts.includes(originalExt)) {
+    throw new Error(`unsupported file type: ${originalExt || "unknown"}`);
+  }
+  if (!opts.buffer.length) {
+    throw new Error("empty file content");
+  }
+
+  const parsedText = await parseDocumentText(originalExt, opts.buffer);
+  if (!parsedText.trim()) {
+    throw new Error("parsed document is empty");
+  }
+
+  await mkdir(UPLOADED_MARKDOWN_DIR, { recursive: true });
+  const stem = sanitizeUploadStem(opts.filename.replace(/\.[^.]+$/, ""));
+  const originalTag = originalExt.replace(/^\./, "") || "file";
+  const storedName = `${stem}.${originalTag}.md`;
+  const absPath = join(UPLOADED_MARKDOWN_DIR, storedName);
+  const markdownContent = [
+    `# ${opts.filename}`,
+    "",
+    `- Source filename: ${opts.filename}`,
+    `- Uploaded at: ${new Date().toISOString()}`,
+    "",
+    opts.prependMarkdown ? `${opts.prependMarkdown.trim()}\n` : "",
+    parsedText.trim(),
+    "",
+  ].join("\n");
+  await writeFile(absPath, markdownContent, "utf8");
+
+  const parsedChunkChars = parseOptionalPositiveInt(opts.chunkChars);
+  const parsedMaxChunks = parseOptionalPositiveInt(opts.maxChunksPerFile);
+  const ingestResult = await opts.sdk.trigger({
+    function_id: "mem::ingest-docs",
+    payload: {
+      paths: [absPath],
+      type: typeof opts.type === "string" ? opts.type : "fact",
+      concepts: Array.isArray(opts.concepts) ? opts.concepts : [],
+      chunkChars: parsedChunkChars === null ? undefined : parsedChunkChars,
+      maxChunksPerFile: parsedMaxChunks === null ? undefined : parsedMaxChunks,
+    },
+  }) as Record<string, unknown>;
+  const memoryIds = collectIngestedMemoryIds(ingestResult);
+  const createdMemories = await Promise.all(
+    memoryIds.map((id) => opts.kv.get<Memory>(KV.memories, id).catch(() => null)),
+  );
+  const graph = await runIncrementalGraphExtractionForMemories(
+    opts.sdk,
+    createdMemories.filter((memory): memory is Memory => Boolean(memory)),
+  );
+
+  return {
+    success: true,
+    filename: opts.filename,
+    storedPath: relative(IMPORTED_MARKDOWN_DIR, absPath),
+    ingested: ingestResult,
+    graph,
+  };
 }
 
 function memoryToAskContext(memory: Memory, score?: number): AskContextItem {
@@ -2703,87 +3006,132 @@ export function registerApiTriggers(
       if (!filename || !contentBase64) {
         return { status_code: 400, body: { error: "filename and contentBase64 are required" } };
       }
-      const originalExt = extname(filename).toLowerCase();
-      const allowedExts = [".docx", ".pptx", ".md", ".markdown", ".txt", ".csv", ".json"];
-      if (!allowedExts.includes(originalExt)) {
-        return { status_code: 400, body: { error: `unsupported file type: ${originalExt || "unknown"}` } };
-      }
       let buffer: Buffer;
       try {
         buffer = Buffer.from(contentBase64, "base64");
       } catch {
         return { status_code: 400, body: { error: "invalid base64 payload" } };
       }
-      if (!buffer.length) {
-        return { status_code: 400, body: { error: "empty file content" } };
-      }
-
-      let parsedText: string;
       try {
-        parsedText = await parseDocumentText(originalExt, buffer);
+        const result = await ingestUploadedDocument({
+          sdk,
+          kv,
+          filename,
+          buffer,
+          type: typeof req.body?.type === "string" ? req.body.type : "fact",
+          concepts: Array.isArray(req.body?.concepts) ? req.body.concepts : [],
+          chunkChars: req.body?.chunkChars,
+          maxChunksPerFile: req.body?.maxChunksPerFile,
+        });
+        return { status_code: 200, body: result };
       } catch (err) {
         return {
           status_code: 400,
           body: { error: err instanceof Error ? err.message : String(err) },
         };
       }
-      if (!parsedText.trim()) {
-        return { status_code: 400, body: { error: "parsed document is empty" } };
-      }
-
-      await mkdir(UPLOADED_MARKDOWN_DIR, { recursive: true });
-      const stem = sanitizeUploadStem(filename.replace(/\.[^.]+$/, ""));
-      const originalTag = originalExt.replace(/^\./, "") || "file";
-      const storedName = `${stem}.${originalTag}.md`;
-      const absPath = join(UPLOADED_MARKDOWN_DIR, storedName);
-      const markdownContent = [
-        `# ${filename}`,
-        "",
-        `- Source filename: ${filename}`,
-        `- Uploaded at: ${new Date().toISOString()}`,
-        "",
-        parsedText.trim(),
-        "",
-      ].join("\n");
-      await writeFile(absPath, markdownContent, "utf8");
-
-      const parsedChunkChars = parseOptionalPositiveInt(req.body?.chunkChars);
-      const parsedMaxChunks = parseOptionalPositiveInt(req.body?.maxChunksPerFile);
-      const ingestResult = await sdk.trigger({
-        function_id: "mem::ingest-docs",
-        payload: {
-          paths: [absPath],
-          type: typeof req.body?.type === "string" ? req.body.type : "fact",
-          concepts: Array.isArray(req.body?.concepts) ? req.body.concepts : [],
-          chunkChars: parsedChunkChars === null ? undefined : parsedChunkChars,
-          maxChunksPerFile: parsedMaxChunks === null ? undefined : parsedMaxChunks,
-        },
-      }) as Record<string, unknown>;
-      const memoryIds = collectIngestedMemoryIds(ingestResult);
-      const createdMemories = await Promise.all(
-        memoryIds.map((id) => kv.get<Memory>(KV.memories, id).catch(() => null)),
-      );
-      const graph = await runIncrementalGraphExtractionForMemories(
-        sdk,
-        createdMemories.filter((memory): memory is Memory => Boolean(memory)),
-      );
-
-      return {
-        status_code: 200,
-        body: {
-          success: true,
-          filename,
-          storedPath: relative(IMPORTED_MARKDOWN_DIR, absPath),
-          ingested: ingestResult,
-          graph,
-        },
-      };
     },
   );
   sdk.registerTrigger({
     type: "http",
     function_id: "api::documents-upload",
     config: { api_path: "/agentmemory/documents/upload", http_method: "POST" },
+  });
+
+  sdk.registerFunction("api::survey-import-papers",
+    async (
+      req: ApiRequest<{
+        papers?: SurveyPaperImportPayload[];
+        type?: string;
+        concepts?: string[];
+        chunkChars?: number;
+        maxChunksPerFile?: number;
+      }>,
+    ): Promise<Response> => {
+      const authErr = checkAuth(req, secret);
+      if (authErr) return authErr;
+      const papers = Array.isArray(req.body?.papers) ? req.body.papers : [];
+      if (!papers.length) {
+        return { status_code: 400, body: { error: "papers is required" } };
+      }
+
+      const results: Array<Record<string, unknown>> = [];
+      let imported = 0;
+      for (const paper of papers) {
+        const title = asNonEmptyString(paper.title) || "Untitled paper";
+        const sourceUrl = asNonEmptyString(paper.url);
+        const topic = asNonEmptyString(paper.topic) || "survey";
+        const pdfUrl = sourceUrl ? deriveArxivPdfUrl(sourceUrl) : null;
+        if (!sourceUrl || !pdfUrl) {
+          results.push({ title, success: false, error: "unsupported or missing paper URL" });
+          continue;
+        }
+        try {
+          const pdfRes = await fetch(pdfUrl, {
+            headers: { accept: "application/pdf", "user-agent": "WikiMemory/1.0" },
+          });
+          if (!pdfRes.ok) {
+            results.push({ title, success: false, pdfUrl, error: `pdf download failed: ${pdfRes.status}` });
+            continue;
+          }
+          const buffer = Buffer.from(await pdfRes.arrayBuffer());
+          const arxivId = sourceUrl.match(/\b\d{4}\.\d{4,5}(?:v\d+)?\b/i)?.[0] || "";
+          const preface = [
+            `# ${title}`,
+            "",
+            `Imported ReadPaper Markdown: survey-${slugifyForUpload(title)}.md`,
+            `source: ${sourceUrl}`,
+            `pdf_source: ${pdfUrl}`,
+            paper.year ? `year: ${paper.year}` : "",
+            `topic: ${topic}`,
+            arxivId ? `arxiv_id: ${arxivId}` : "",
+            "",
+            "## Abstract",
+            "",
+            paper.summary || "",
+            "",
+            "## Full text",
+            "",
+          ].filter(Boolean).join("\n");
+          const filename = `survey-paper-${slugifyForUpload(title)}.pdf`;
+          const result = await ingestUploadedDocument({
+            sdk,
+            kv,
+            filename,
+            buffer,
+            type: typeof req.body?.type === "string" ? req.body.type : "fact",
+            concepts: Array.isArray(req.body?.concepts) ? req.body.concepts : [],
+            chunkChars: req.body?.chunkChars,
+            maxChunksPerFile: req.body?.maxChunksPerFile,
+            prependMarkdown: preface,
+          });
+          imported += 1;
+          results.push({ title, success: true, pdfUrl, storedPath: result.storedPath });
+        } catch (err) {
+          results.push({
+            title,
+            success: false,
+            pdfUrl,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      return {
+        status_code: 200,
+        body: {
+          success: imported > 0,
+          imported,
+          requested: papers.length,
+          results,
+        },
+      };
+    },
+  );
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "api::survey-import-papers",
+    config: { api_path: "/agentmemory/survey/import-papers", http_method: "POST" },
   });
 
   sdk.registerFunction("api::documents-reingest",
@@ -3051,6 +3399,55 @@ export function registerApiTriggers(
     type: "http",
     function_id: "api::index-status",
     config: { api_path: "/agentmemory/index/status", http_method: "GET" },
+  });
+
+  sdk.registerFunction("api::web-survey",
+    async (req: ApiRequest): Promise<Response> => {
+      const authErr = checkAuth(req, secret);
+      if (authErr) return authErr;
+      const topic = asNonEmptyString(req.query_params?.["q"]) || DEFAULT_SURVEY_TOPIC;
+      const warnings: string[] = [];
+      const settled = await Promise.allSettled([
+        fetchWikipediaSurvey(topic),
+        fetchArxivSurvey(topic),
+        fetchCrossrefSurvey(topic),
+      ]);
+
+      const fallback = DEFAULT_SURVEY_RESPONSE;
+      const overview =
+        settled[0].status === "fulfilled" && settled[0].value.length > 0
+          ? settled[0].value
+          : fallback.overview;
+      const papers =
+        settled[1].status === "fulfilled" && settled[1].value.length > 0
+          ? settled[1].value
+          : fallback.papers;
+      const references =
+        settled[2].status === "fulfilled" && settled[2].value.length > 0
+          ? settled[2].value
+          : fallback.references;
+
+      if (settled[0].status === "rejected") warnings.push("Wikipedia 即時資料暫時不可用，已顯示示例結果。");
+      if (settled[1].status === "rejected") warnings.push("arXiv 即時資料暫時不可用，已顯示示例結果。");
+      if (settled[2].status === "rejected") warnings.push("Crossref 即時資料暫時不可用，已顯示示例結果。");
+
+      return {
+        status_code: 200,
+        body: {
+          topic,
+          generatedAt: new Date().toISOString(),
+          overview,
+          papers,
+          references,
+          warnings,
+        } satisfies SurveyResponseBody,
+      };
+    },
+  );
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "api::web-survey",
+    config: { api_path: "/agentmemory/web-survey", http_method: "GET" },
   });
 
   sdk.registerFunction("api::research-map",

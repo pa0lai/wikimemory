@@ -1,6 +1,7 @@
 import { lstat, readFile } from "node:fs/promises";
 import { basename, extname, resolve } from "node:path";
 import JSZip from "jszip";
+import { PDFParse } from "pdf-parse";
 import type { ISdk } from "iii-sdk";
 import { recordAudit } from "./audit.js";
 import { logger } from "../logger.js";
@@ -77,9 +78,23 @@ export function parseDocumentText(ext: string, content: string | Buffer): Promis
   if (!Buffer.isBuffer(content)) {
     return Promise.reject(new Error(`binary content required for ${normalizedExt}`));
   }
+  if (normalizedExt === ".pdf") return parsePdfBuffer(content);
   if (normalizedExt === ".docx") return parseDocxBuffer(content);
   if (normalizedExt === ".pptx") return parsePptxBuffer(content);
   return Promise.reject(new Error(`unsupported extension: ${normalizedExt}`));
+}
+
+async function parsePdfBuffer(bin: Buffer): Promise<string> {
+  const parser = new PDFParse({ data: bin });
+  try {
+    const parsed = await parser.getText();
+    return (parsed.text || "")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  } finally {
+    await parser.destroy().catch(() => {});
+  }
 }
 
 async function parseDocxBuffer(bin: Buffer): Promise<string> {
@@ -131,6 +146,7 @@ async function parsePptx(filePath: string): Promise<string> {
 
 async function parseDocument(filePath: string): Promise<string> {
   const ext = extname(filePath).toLowerCase();
+  if (ext === ".pdf") return parsePdfBuffer(await readFile(filePath));
   if (ext === ".docx") return parseDocx(filePath);
   if (ext === ".pptx") return parsePptx(filePath);
   if (

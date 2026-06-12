@@ -5,6 +5,9 @@ dist/
 .env
 .env.*
 !.env.example
+__pycache__/
+.venv/
+website/.next/
 
 *.log
 .DS_Store

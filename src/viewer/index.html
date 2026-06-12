@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>agentmemory viewer</title>
+  <title>WikiMemory research dashboard</title>
   <link rel="stylesheet" href="/vendor/katex/katex.min.css">
   <!-- Removed Google Fonts <link> in #323: the viewer CSP is strict
        (default-src 'none', style-src 'unsafe-inline', font-src 'self')
@@ -1266,8 +1266,8 @@
   <div class="app-header">
     <div class="brand">
       <div class="brand-meta">
-        <h1>PowerArena Memory Console</h1>
-        <span class="subtitle">Doc QA + Knowledge Graph</span>
+        <h1>WikiMemory Research Dashboard</h1>
+        <span class="subtitle">LLM Wiki Memory Workspace</span>
       </div>
       <span class="version">v__AGENTMEMORY_VERSION__</span>
     </div>
@@ -1281,6 +1281,7 @@
   <div class="tab-bar" id="tab-bar">
     <button class="active" title="與記憶系統直接對話提問" data-tab="ask">問答</button>
     <button title="瀏覽已匯入文件與摘要" data-tab="documents">文件</button>
+    <button title="開網盤點研究主題與文獻線索" data-tab="survey">Survey</button>
     <button title="索引與模型設定、重建入口" data-tab="indexing">索引</button>
     <button title="整體健康狀態與核心統計" data-tab="dashboard">總覽</button>
     <button title="互動式知識圖譜視圖" data-tab="graph">圖譜</button>
@@ -1303,6 +1304,7 @@
 
   <div id="view-ask" class="view active"></div>
   <div id="view-documents" class="view"></div>
+  <div id="view-survey" class="view"></div>
   <div id="view-research" class="view"></div>
   <div id="view-experiments" class="view"></div>
   <div id="view-suggestions" class="view"></div>
@@ -1325,11 +1327,11 @@
   </div>
 
   <footer id="viewer-footer" class="viewer-footer">
-    <span>PowerArena Memory Console · <span id="footer-version">loading...</span></span>
+    <span>WikiMemory Research Dashboard · <span id="footer-version">loading...</span></span>
     <span class="footer-sep">·</span>
-    <a href="https://github.com/rohitg00/agentmemory" target="_blank" rel="noopener">github</a>
+    <a href="https://github.com/pa0lai/wikimemory" target="_blank" rel="noopener">github</a>
     <span class="footer-sep">·</span>
-    <a href="https://github.com/rohitg00/agentmemory#readme" target="_blank" rel="noopener">docs</a>
+    <a href="https://github.com/pa0lai/wikimemory#readme" target="_blank" rel="noopener">docs</a>
     <span class="footer-sep">·</span>
     <a id="footer-feedback" href="#" target="_blank" rel="noopener">report issue &rarr;</a>
   </footer>
@@ -1410,21 +1412,22 @@
     };
     var CB_STATE_COLORS = { closed: 'badge-green', open: 'badge-red', 'half-open': 'badge-yellow' };
     var TAB_HELP_TEXT = {
-      ask: '文件問答入口，支援對話上下文與記憶檢索結果。',
-      documents: '文件清單與內容預覽，可快速摘要單篇文件。',
-      indexing: '查看索引與模型設定，並執行 KG 重建與索引刷新。',
-      dashboard: '總覽健康度、會話、記憶、圖譜與治理重點數據。',
-      graph: '互動式知識圖譜，可選點、縮放與局部擴展節點。',
-      memories: '搜尋與篩選記憶，檢查關聯、強度與版本。',
+      ask: '研究問答入口，結合文件內容、會話上下文與記憶檢索結果。',
+      documents: '文件清單與內容預覽，可快速整理單篇資料與摘要。',
+      survey: '直接查 Wikipedia、arXiv、Crossref，做研究起手式盤點。',
+      indexing: '查看索引、模型設定與論文圖譜重建入口。',
+      dashboard: '總覽研究工作台健康度、會話、記憶、圖譜與近期活動。',
+      graph: '互動式知識圖譜，可用來檢查研究主題、概念與關聯節點。',
+      memories: '搜尋與篩選研究記憶，檢查關聯、強度與版本。',
       timeline: '按時間序列查看觀察與事件演進。',
       sessions: '檢視與管理 session，聚焦單次工作脈絡。',
       activity: '跨 session 活動流，快速掌握最近發生的事。',
       research: '彙整主題脈絡與關聯觀點，產出研究地圖。',
       experiments: '抽取實驗元素與結論，形成可回顧報告。',
       suggestions: '根據現有內容反推你下一步該追問的問題。',
-      lessons: '沉澱可重用規則與教訓，讓後續任務少踩坑。',
-      actions: '彙整待辦與阻塞狀態，避免跨 session 遺漏事項。',
-      crystals: '將長對話壓縮成可回放的成果摘要結晶。',
+      lessons: '沉澱可重用規則與教訓，讓後續研究與整理少踩坑。',
+      actions: '彙整待辦與阻塞狀態，避免跨 session 遺漏研究事項。',
+      crystals: '將長對話壓縮成可回放的研究成果摘要結晶。',
       audit: '查看治理操作的稽核紀錄與前後變更。',
       profile: '分析專案側寫：概念、檔案熱點、慣例與摘要。',
       replay: '時間軸回放單次 session 的觀察與決策歷程。'
@@ -1477,6 +1480,7 @@
         sessionClosed: false
       },
       documents: { loaded: false, items: [], selectedPath: '', selectedContent: '', summary: '', loading: false, uploadLoading: false, actionLoading: '', error: '' },
+      survey: { loaded: false, topic: 'LLM memory for research workflows', result: null, selectedPapers: {}, loading: false, saving: false, importing: false, error: '', notice: '' },
       research: { loaded: false, query: '', map: '', memories: [], loading: false, error: '' },
       experiments: { loaded: false, query: '', report: '', memories: [], loading: false, error: '' },
       suggestions: { loaded: false, query: '', suggestions: '', memories: [], loading: false, error: '' },
@@ -1924,6 +1928,7 @@
         case 'dashboard': if (!state.dashboard.loaded) await loadDashboard(); break;
         case 'ask': if (!state.ask.loaded) await loadAsk(); break;
         case 'documents': if (!state.documents.loaded) await loadDocuments(); break;
+        case 'survey': if (!state.survey.loaded) await loadSurvey(); break;
         case 'research': if (!state.research.loaded) await loadResearch(); break;
         case 'experiments': if (!state.experiments.loaded) await loadExperiments(); break;
         case 'suggestions': if (!state.suggestions.loaded) await loadSuggestions(); break;
@@ -2010,20 +2015,20 @@
       // First-run hero: empty dashboard = guided next step
       if (d.sessions.length === 0) {
         html += '<div class="card" style="margin-bottom:14px;padding:24px 28px;background:var(--bg-subtle);border-left:3px solid var(--accent);">' +
-          '<div style="font-family:var(--font-ui);font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:8px;">First run &rarr; magical moment in 10 seconds</div>' +
-          '<div style="font-family:var(--font-display,Lora,Georgia,serif);font-size:22px;font-weight:700;color:var(--ink);margin-bottom:8px;">Seed sample data + prove semantic recall works</div>' +
-          '<div style="font-size:13px;color:var(--ink-muted);margin-bottom:12px;line-height:1.5;max-width:640px;">agentmemory is running but hasn&rsquo;t seen any sessions yet. Run the demo command in a second terminal: it seeds 3 realistic coding sessions and proves the hybrid search finds semantically-related memories that keyword search would miss.</div>' +
+          '<div style="font-family:var(--font-ui);font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:8px;">First run &rarr; research workspace bootstrapping</div>' +
+          '<div style="font-family:var(--font-display,Lora,Georgia,serif);font-size:22px;font-weight:700;color:var(--ink);margin-bottom:8px;">Seed sample memory + start building your WikiMemory trail</div>' +
+          '<div style="font-size:13px;color:var(--ink-muted);margin-bottom:12px;line-height:1.5;max-width:640px;">WikiMemory is running but hasn&rsquo;t seen any sessions yet. You can seed example memory data first, or use the open-web survey flow to start gathering topic context before saving research notes back into memory.</div>' +
           '<pre style="display:inline-block;margin:0;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:4px;font-family:var(--font-mono);font-size:12px;color:var(--ink);">npx @agentmemory/agentmemory demo</pre>' +
-          '<div style="margin-top:10px;"><a class="empty-link" href="https://github.com/rohitg00/agentmemory#quick-start" target="_blank" rel="noopener" style="font-size:12px;">Or: wire up your real agent &rarr;</a></div>' +
+          '<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" data-action="go-tab" data-tab-target="survey" style="font-size:11px;">打開 Survey 工作台</button><a class="empty-link" href="https://github.com/pa0lai/wikimemory#readme" target="_blank" rel="noopener" style="font-size:12px;">Or: open the project guide &rarr;</a></div>' +
           '</div>';
       }
       html += '<div class="stats-grid">';
       html += '<div class="stat-card"><div class="label">Sessions</div><div class="value">' + d.sessions.length + '</div><div class="sub">' + activeSessions + ' active</div></div>';
-      html += '<div class="stat-card"><div class="label">Memories</div><div class="value">' + d.memories.length + '</div><div class="sub">latest versions</div></div>';
+      html += '<div class="stat-card"><div class="label">Memories</div><div class="value">' + d.memories.length + '</div><div class="sub">research memory rows</div></div>';
       var lessonCount = (d.lessons || []).length;
       var crystalCount = (d.crystals || []).length;
-      html += '<div class="stat-card"><div class="label">Lessons</div><div class="value">' + lessonCount + '</div><div class="sub">confidence-scored</div></div>';
-      html += '<div class="stat-card"><div class="label">Crystals</div><div class="value">' + crystalCount + '</div><div class="sub">action digests</div></div>';
+      html += '<div class="stat-card"><div class="label">Lessons</div><div class="value">' + lessonCount + '</div><div class="sub">reusable research heuristics</div></div>';
+      html += '<div class="stat-card"><div class="label">Crystals</div><div class="value">' + crystalCount + '</div><div class="sub">compressed study summaries</div></div>';
       html += '<div class="stat-card"><div class="label">Graph Nodes</div><div class="value">' + nodeCount + '</div><div class="sub">' + edgeCount + ' edges</div></div>';
       html += '<div class="stat-card"><div class="label">Health</div><div class="value"><div class="health-bar"><span class="health-dot ' + dotClass + '"></span> ' + esc(healthStatus) + '</div></div>';
       html += '<div class="sub">' + esc(snap.connectionState || 'unknown') + '</div></div>';
@@ -2103,7 +2108,7 @@
 
       html += '<div class="card"><div class="card-title">Recent Sessions</div>';
       if (d.sessions.length === 0) {
-        html += '<div class="empty-state"><p>No sessions yet. Start a coding session with agentmemory hooks enabled.</p></div>';
+        html += '<div class="empty-state"><p>No sessions yet. Start a memory-enabled session or import research material to begin building the workspace.</p></div>';
       } else {
         var recent = d.sessions.slice().sort(function(a, b) { return (b.startedAt || '').localeCompare(a.startedAt || ''); }).slice(0, 5);
         html += '<table><tr><th>Project</th><th>Status</th><th>Obs</th><th>Started</th></tr>';
@@ -2910,6 +2915,284 @@
     async function loadAsk() {
       state.ask.loaded = true;
       renderAsk();
+    }
+
+    async function loadSurvey() {
+      state.survey.loaded = true;
+      renderSurvey();
+      if (!state.survey.result && !state.survey.loading) {
+        await runSurvey(true);
+      }
+    }
+
+    function surveyPaperKey(paper, idx) {
+      return [paper && paper.url ? paper.url : '', paper && paper.title ? paper.title : '', String(idx)].join('::');
+    }
+
+    function getSurveyPaperSelectionCount() {
+      var result = state.survey.result;
+      var papers = result && Array.isArray(result.papers) ? result.papers : [];
+      var count = 0;
+      for (var i = 0; i < papers.length; i += 1) {
+        if (state.survey.selectedPapers[surveyPaperKey(papers[i], i)]) count += 1;
+      }
+      return count;
+    }
+
+    function hydrateSurveyPaperSelection(result) {
+      var next = {};
+      var papers = result && Array.isArray(result.papers) ? result.papers : [];
+      for (var i = 0; i < papers.length; i += 1) {
+        var key = surveyPaperKey(papers[i], i);
+        next[key] = state.survey.selectedPapers[key] !== false;
+      }
+      state.survey.selectedPapers = next;
+    }
+
+    function setAllSurveyPaperSelections(checked) {
+      var result = state.survey.result;
+      var papers = result && Array.isArray(result.papers) ? result.papers : [];
+      for (var i = 0; i < papers.length; i += 1) {
+        state.survey.selectedPapers[surveyPaperKey(papers[i], i)] = !!checked;
+      }
+      renderSurvey();
+    }
+
+    function renderSurveySection(title, items) {
+      var html = '<section class="card" style="padding:14px 16px;">';
+      html += '<div class="card-title" style="display:flex;justify-content:space-between;gap:12px;align-items:center;">';
+      html += '<span>' + esc(title) + '</span><span style="font-size:11px;color:var(--ink-faint);font-weight:500;">' + items.length + ' 筆</span></div>';
+      if (!items.length) {
+        html += '<div style="font-size:13px;color:var(--ink-faint);line-height:1.6;">目前沒有資料。</div>';
+      } else {
+        items.forEach(function(item) {
+          html += '<div class="source-item" style="margin-bottom:10px;">';
+          html += '<div class="ask-meta" style="margin-bottom:6px;"><span>' + esc(item.source || '') + '</span>' + (item.year ? '<span>' + esc(item.year) + '</span>' : '') + '</div>';
+          html += '<div class="source-title" style="margin-bottom:6px;">' + esc(item.title || '') + '</div>';
+          html += '<div class="source-preview" style="margin-bottom:8px;">' + esc(item.summary || '') + '</div>';
+          if (item.url) {
+            html += '<a class="empty-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">查看來源 &rarr;</a>';
+          }
+          html += '</div>';
+        });
+      }
+      html += '</section>';
+      return html;
+    }
+
+    function renderSurveyPapersSection(items) {
+      var selectedCount = getSurveyPaperSelectionCount();
+      var html = '<section class="card" style="padding:14px 16px;">';
+      html += '<div class="card-title" style="display:flex;justify-content:space-between;gap:12px;align-items:center;">';
+      html += '<span>論文線索</span><span style="font-size:11px;color:var(--ink-faint);font-weight:500;">已選 ' + selectedCount + ' / ' + items.length + '</span></div>';
+      if (items.length) {
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">';
+        html += '<button class="btn" data-action="survey-select-all" style="font-size:10px;padding:4px 10px;">全選</button>';
+        html += '<button class="btn" data-action="survey-clear-all" style="font-size:10px;padding:4px 10px;">清除</button>';
+        html += '</div>';
+      }
+      if (!items.length) {
+        html += '<div style="font-size:13px;color:var(--ink-faint);line-height:1.6;">目前沒有資料。</div>';
+      } else {
+        items.forEach(function(item, idx) {
+          var key = surveyPaperKey(item, idx);
+          var checked = !!state.survey.selectedPapers[key];
+          html += '<label class="source-item" style="display:block;margin-bottom:10px;cursor:pointer;">';
+          html += '<div style="display:flex;gap:10px;align-items:flex-start;">';
+          html += '<input type="checkbox" data-action="toggle-survey-paper" data-paper-key="' + esc(key) + '"' + (checked ? ' checked' : '') + ' style="margin-top:4px;">';
+          html += '<div style="flex:1;min-width:0;">';
+          html += '<div class="ask-meta" style="margin-bottom:6px;"><span>' + esc(item.source || '') + '</span>' + (item.year ? '<span>' + esc(item.year) + '</span>' : '') + '</div>';
+          html += '<div class="source-title" style="margin-bottom:6px;">' + esc(item.title || '') + '</div>';
+          html += '<div class="source-preview" style="margin-bottom:8px;">' + esc(item.summary || '') + '</div>';
+          if (item.url) html += '<a class="empty-link" href="' + esc(item.url) + '" target="_blank" rel="noopener">查看來源 &rarr;</a>';
+          html += '</div></div></label>';
+        });
+      }
+      html += '</section>';
+      return html;
+    }
+
+    function renderSurvey() {
+      var el = document.getElementById('view-survey');
+      var s = state.survey;
+      var result = s.result;
+      var html = '<div class="report-layout">';
+      html += '<div class="ask-panel">';
+      html += '<div class="card-title">Open-Web Survey</div>';
+      html += '<div style="font-size:13px;color:var(--ink-muted);line-height:1.6;margin-bottom:12px;">輸入研究主題後，系統會即時查 Wikipedia、arXiv、Crossref。這裡也會預載一份示例結果，方便你直接 demo。</div>';
+      html += '<textarea class="ask-input" rows="4" id="survey-topic" placeholder="例如：LLM agent long-term memory / literature review workflow">' + esc(s.topic || '') + '</textarea>';
+      html += '<div class="ask-actions">';
+      html += '<div class="ask-meta"><span>Wikipedia</span><span>arXiv</span><span>Crossref</span></div>';
+      html += '<div>';
+      html += '<button class="btn btn-primary" data-action="run-survey"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? '整理中...' : '開網 Survey') + '</button>';
+      html += result ? (' <button class="btn" data-action="save-survey-doc"' + (s.saving ? ' disabled' : '') + '>' + (s.saving ? '保存中...' : '保存成研究文件') + '</button>') : '';
+      html += result ? (' <button class="btn" data-action="import-survey-papers"' + (s.importing ? ' disabled' : '') + '>' + (s.importing ? '匯入中...' : '匯入已選論文到文件 + 圖譜') + '</button>') : '';
+      html += '</div></div>';
+      if (s.error) html += '<div style="color:var(--red);font-size:12px;margin-top:10px;">' + esc(s.error) + '</div>';
+      if (s.notice) html += '<div style="color:var(--green);font-size:12px;margin-top:10px;">' + esc(s.notice) + '</div>';
+      if (result && result.warnings && result.warnings.length) {
+        html += '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);background:var(--bg-subtle);font-size:12px;color:var(--ink-muted);line-height:1.6;">';
+        html += result.warnings.map(function(w) { return esc(w); }).join('<br>');
+        html += '</div>';
+      }
+      html += '</div>';
+      html += '<div class="report-output">';
+      if (!result) {
+        html += '<div style="color:var(--ink-faint);font-size:13px;line-height:1.6;">尚未產生 survey。第一次打開這個分頁時會自動載入預設主題。</div>';
+      } else {
+        html += '<div class="card" style="margin-bottom:12px;padding:12px 14px;background:var(--bg-subtle);">';
+        html += '<div class="card-title" style="margin-bottom:6px;">' + esc(result.topic || s.topic || '') + '</div>';
+        html += '<div style="font-size:12px;color:var(--ink-muted);">更新時間：' + esc(new Date(result.generatedAt).toLocaleString('zh-TW')) + '</div>';
+        html += '</div>';
+        html += renderSurveySection('背景概覽', result.overview || []);
+        html += renderSurveyPapersSection(result.papers || []);
+        html += renderSurveySection('參考來源', result.references || []);
+      }
+      html += '</div></div>';
+      el.innerHTML = html;
+      var input = document.getElementById('survey-topic');
+      if (input) {
+        input.addEventListener('input', function() {
+          state.survey.topic = this.value;
+          state.survey.error = '';
+          state.survey.notice = '';
+        });
+      }
+    }
+
+    async function runSurvey(initialLoad) {
+      if (state.survey.loading) return;
+      var topic = (state.survey.topic || '').trim();
+      if (!topic) topic = 'LLM memory for research workflows';
+      state.survey.topic = topic;
+      state.survey.loading = true;
+      state.survey.error = '';
+      if (!initialLoad) state.survey.notice = '';
+      renderSurvey();
+      var result = await apiGet('web-survey?q=' + encodeURIComponent(topic));
+      state.survey.loading = false;
+      if (!result) {
+        state.survey.error = 'Survey 失敗，請稍後再試。';
+      } else {
+        state.survey.result = result;
+        hydrateSurveyPaperSelection(result);
+      }
+      renderSurvey();
+    }
+
+    function surveyResultToMarkdown(result) {
+      var lines = [];
+      lines.push('# WikiMemory Survey');
+      lines.push('');
+      lines.push('- Topic: ' + (result.topic || state.survey.topic || 'Untitled topic'));
+      lines.push('- Generated at: ' + (result.generatedAt || new Date().toISOString()));
+      lines.push('');
+      [
+        { key: 'overview', title: '背景概覽' },
+        { key: 'papers', title: '論文線索' },
+        { key: 'references', title: '參考來源' }
+      ].forEach(function(section) {
+        var items = result[section.key] || [];
+        lines.push('## ' + section.title);
+        lines.push('');
+        if (!items.length) {
+          lines.push('- No results');
+          lines.push('');
+          return;
+        }
+        items.forEach(function(item, idx) {
+          lines.push('### ' + (idx + 1) + '. ' + (item.title || 'Untitled'));
+          lines.push('');
+          lines.push('- Source: ' + (item.source || 'unknown') + (item.year ? ' (' + item.year + ')' : ''));
+          lines.push('- URL: ' + (item.url || ''));
+          lines.push('');
+          lines.push(item.summary || '');
+          lines.push('');
+        });
+      });
+      if (result.warnings && result.warnings.length) {
+        lines.push('## Warnings');
+        lines.push('');
+        result.warnings.forEach(function(w) {
+          lines.push('- ' + w);
+        });
+        lines.push('');
+      }
+      return lines.join('\n');
+    }
+
+    function utf8ToBase64(text) {
+      return btoa(unescape(encodeURIComponent(text)));
+    }
+
+    async function saveSurveyAsDocument() {
+      var result = state.survey.result;
+      if (!result || state.survey.saving) return;
+      state.survey.saving = true;
+      state.survey.error = '';
+      state.survey.notice = '';
+      renderSurvey();
+      var slug = (result.topic || 'survey').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'survey';
+      var markdown = surveyResultToMarkdown(result);
+      var res = await apiPost('documents/upload', {
+        filename: 'wikimemory-survey-' + slug + '.md',
+        contentBase64: utf8ToBase64(markdown),
+        type: 'fact',
+        concepts: ['survey', 'research', 'wikimemory', slug]
+      });
+      state.survey.saving = false;
+      if (!res) {
+        state.survey.error = '保存 survey 文件失敗。';
+      } else {
+        state.survey.notice = 'Survey 已保存成研究文件，文件與記憶頁面已可查看。';
+        await refreshKnowledgeViews({ includeMemories: true });
+      }
+      renderSurvey();
+    }
+
+    function slugify(text) {
+      return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'paper';
+    }
+
+    async function importSurveyPapers() {
+      var result = state.survey.result;
+      if (!result || state.survey.importing) return;
+      var papers = (Array.isArray(result.papers) ? result.papers : []).filter(function(paper, idx) {
+        return !!state.survey.selectedPapers[surveyPaperKey(paper, idx)];
+      });
+      if (!papers.length) {
+        state.survey.error = '請先勾選至少一篇論文。';
+        renderSurvey();
+        return;
+      }
+      state.survey.importing = true;
+      state.survey.error = '';
+      state.survey.notice = '';
+      renderSurvey();
+      var res = await apiPost('survey/import-papers', {
+        papers: papers.map(function(paper) {
+          return {
+            title: paper.title,
+            summary: paper.summary,
+            url: paper.url,
+            source: paper.source,
+            year: paper.year,
+            topic: result.topic || state.survey.topic || 'survey'
+          };
+        }),
+        type: 'fact',
+        concepts: ['survey-paper', 'arxiv', 'research', slugify(result.topic || 'survey')]
+      });
+      var imported = res && typeof res.imported === 'number' ? res.imported : 0;
+      if (imported > 0) {
+        await rebuildKgFromMemories();
+        await refreshKnowledgeViews({ includeMemories: true });
+        state.survey.notice = '已抓取 ' + imported + ' 篇論文 PDF 全文，用 parser 存進文件並重整圖譜。';
+      } else {
+        state.survey.error = '論文全文匯入失敗。';
+      }
+      state.survey.importing = false;
+      renderSurvey();
     }
 
     function renderAsk() {
@@ -4969,6 +5252,26 @@
         if (input) input.click();
         return;
       }
+      if (action === 'run-survey') {
+        runSurvey(false);
+        return;
+      }
+      if (action === 'save-survey-doc') {
+        saveSurveyAsDocument();
+        return;
+      }
+      if (action === 'import-survey-papers') {
+        importSurveyPapers();
+        return;
+      }
+      if (action === 'survey-select-all') {
+        setAllSurveyPaperSelections(true);
+        return;
+      }
+      if (action === 'survey-clear-all') {
+        setAllSurveyPaperSelections(false);
+        return;
+      }
       if (action === 'summarize-doc') {
         summarizeDocument();
         return;
@@ -5094,6 +5397,16 @@
       if (action === 'replay-reset') { resetReplay(); return; }
       if (action === 'replay-import') { runReplayImport(); return; }
       if (action === 'replay-refresh') { refreshReplaySessions(); return; }
+    });
+    document.addEventListener('change', function(e) {
+      if (!(e.target instanceof Element)) return;
+      if (e.target.matches('[data-action="toggle-survey-paper"]')) {
+        var key = e.target.getAttribute('data-paper-key') || '';
+        state.survey.selectedPapers[key] = !!e.target.checked;
+        state.survey.error = '';
+        state.survey.notice = '';
+        renderSurvey();
+      }
     });
     document.getElementById('modal-overlay').addEventListener('click', function(e) {
       if (e.target === this) closeModal();
