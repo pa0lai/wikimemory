@@ -1,83 +1,80 @@
-# WikiMemory: 基於 AgentMemory 的 LLM Wiki 式研究記憶工作台
+# WikiMemory
 
-WikiMemory 是把 AgentMemory 的長期記憶能力，重新整理成適合研究工作與期末報告展示的版本。核心流程是：
+> 以 LLM Wiki 概念打造的研究型記憶工作台，基於 [rohitg00/agentmemory](https://github.com/rohitg00/agentmemory) 擴展實作。
 
-- 用 `viewer` 做研究工作台與 live demo
-- 用開網 survey 盤點主題、論文與參考來源
-- 把選中的 arXiv 論文抓全文 PDF、用 parser 轉成文件
-- 把文件內容餵回記憶與圖譜，做後續問答與關聯探索
+把每篇 arXiv 論文當成 wiki 條目注入記憶系統，用知識圖譜串連概念與引用關係，讓 LLM 能在累積的研究文獻上做問答、比較與合成。
 
-## 這次保留的重點
+## 功能亮點
 
-- `src/viewer/index.html`
-  現在是主要前端，已改成 `WikiMemory Research Dashboard`
-- `Survey` 分頁
-  可查 Wikipedia、arXiv、Crossref，並可勾選要匯入的論文
-- 論文全文匯入
-  會抓 arXiv PDF、解析全文、存成 `imported_markdown/uploaded/*.pdf.md`
-- 知識圖譜串接
-  匯入後會走既有 ingest 流程，讓文件能進記憶與 graph
-- `uv` Python 工具
-  提供簡單 CLI，方便做 quickstart、observe、survey 腳本
-
-## 專案結構
-
-```text
-project/
-├── src/
-│   ├── viewer/              主展示介面
-│   ├── triggers/api.ts      survey / documents / import API
-│   └── functions/           ingest、memory、graph 等核心功能
-├── wikimemory_py/           uv 管理的 Python CLI
-├── examples/python/         Python wrapper 範例
-├── .env.example
-├── pyproject.toml
-└── README.md
-```
+| 功能 | 說明 |
+|---|---|
+| **Open-Web Survey** | 輸入研究主題，即時查 Wikipedia + arXiv + Crossref |
+| **論文全文匯入** | 勾選論文 → 自動抓 PDF → 解析為 Markdown → 進入記憶與圖譜 |
+| **Chat 問答** | 多輪對話，混合記憶 + 知識圖譜 context，支援中文查詢 |
+| **論文快速比較** | 勾選兩篇文件，LLM 自動產生結構化對比表 |
+| **研究報告匯出** | 整合研究地圖、實驗整理、Lessons → 下載完整 Markdown 報告 |
+| **互動式知識圖譜** | Canvas force simulation，支援節點 / 邊類型篩選 |
+| **記憶生命週期** | Lessons、Crystals、Actions、Timeline 等完整 memory pipeline |
 
 ## 快速開始
 
-### 1. 安裝 Node 依賴
+### 1. 安裝依賴
 
 ```bash
 npm install
+uv sync          # Python 工具（需要 uv）
 ```
 
-### 2. 使用 uv 準備 Python 環境
-
-```bash
-uv sync
-```
-
-### 3. 準備環境變數
+### 2. 環境設定
 
 ```bash
 cp .env.example .env
+# 填入 GEMINI_API_KEY（或其他 provider 的 key）
 ```
 
-如果要啟用實際模型，再補上自己的 provider key。
-
-### 4. 啟動 WikiMemory
+### 3. 啟動
 
 ```bash
-npx @agentmemory/agentmemory
+npx iii --config iii-config.yaml   # 啟動 API server（port 3111）
+node dist/index.mjs                # 啟動 viewer（port 3113）
 ```
 
-啟動後可直接打開：
+或用 Docker：
 
-- Viewer: `http://127.0.0.1:3113`
-- API: `http://127.0.0.1:3111/agentmemory/*`
+```bash
+docker compose up
+```
 
-## Survey 流程
+瀏覽器開 `http://localhost:3113`。
 
-在 viewer 的 `Survey` 分頁中：
+## 專案結構
 
-1. 輸入研究主題
-2. 查詢 Wikipedia / arXiv / Crossref
-3. 勾選想加入的論文
-4. 匯入後由後端抓全文 PDF
-5. 用 parser 解析並存進文件
-6. 觸發記憶與圖譜更新
+```
+src/
+├── viewer/index.html     研究工作台前端（16 個分頁）
+├── viewer/server.ts      Viewer HTTP server + proxy
+├── triggers/api.ts       所有 REST API（survey、chat、documents、graph…）
+├── functions/            memory、graph、embedding 等核心函式
+└── providers/            LLM / embedding provider 抽象層
+
+wikimemory_py/            Python CLI 輔助工具
+imported_markdown/        匯入論文的 Markdown 存放位置（gitignored）
+data/                     KV 資料庫（gitignored）
+```
+
+## 環境變數
+
+| 變數 | 說明 | 範例 |
+|---|---|---|
+| `GEMINI_API_KEY` | Gemini API 金鑰 | `AIza...` |
+| `GEMINI_MODEL` | LLM 模型 | `gemini-3.1-flash-lite` |
+| `EMBEDDING_PROVIDER` | embedding provider | `gemini` |
+| `GEMINI_EMBEDDING_MODEL` | embedding 模型 | `gemini-embedding-2` |
+| `GEMINI_EMBEDDING_DIMENSIONS` | 向量維度 | `768` |
+| `GRAPH_EXTRACTION_ENABLED` | 啟用 LLM 圖譜抽取 | `true` |
+| `CONSOLIDATION_ENABLED` | 啟用記憶鞏固 | `true` |
+
+完整設定請參考 `.env.example`。
 
 ## Python CLI
 
@@ -87,9 +84,17 @@ uv run wikimemory-observe
 uv run wikimemory-survey --topic "LLM memory for research workflows"
 ```
 
-## 適合展示的主題
+## 與原始 agentmemory 的差異
 
-- LLM 長期記憶工作台
-- 文獻 survey 到知識圖譜的串接流程
-- 研究資料如何被保存、回查、重用
-- AgentMemory 如何轉成研究導向的 Wiki 式工作台
+詳細改動說明見 [CUSTOM_CHANGES_TW.md](CUSTOM_CHANGES_TW.md)。
+
+主要擴展：
+- 研究導向 API（survey、chat、research-map、experiments、suggestions）
+- 確定性論文圖譜建構器（paper / source 節點型別）
+- 中文查詢 BM25 fallback + arXiv ID boosting
+- 16 分頁 Research Dashboard Viewer（Markdown + KaTeX 渲染）
+- 論文比較、報告匯出、圖譜邊篩選等前端功能
+
+## License
+
+Apache-2.0，同上游 [rohitg00/agentmemory](https://github.com/rohitg00/agentmemory)。

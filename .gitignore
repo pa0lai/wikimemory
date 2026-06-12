@@ -2,6 +2,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Internal / QA configs
+iii-config.internal-qa.yaml
+docker-compose.internal-qa.yml
+
 .env
 .env.*
 !.env.example
