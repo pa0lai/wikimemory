@@ -1,0 +1,55 @@
+services:
+  iii-init-internal:
+    image: busybox:1.36
+    user: "0:0"
+    volumes:
+      - iii-data-internal:/data
+    entrypoint: ["sh", "-c", "chown -R 65532:65532 /data && chmod 755 /data"]
+    restart: "no"
+
+  iii-engine-internal:
+    image: iiidev/iii:${AGENTMEMORY_III_VERSION:-0.11.2}
+    user: "65532:65532"
+    depends_on:
+      iii-init-internal:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:49144:49134"
+      - "0.0.0.0:3211:3111"
+      - "0.0.0.0:3212:3112"
+      - "127.0.0.1:9465:9464"
+    volumes:
+      - iii-data-internal:/data
+      - ./iii-config.internal-qa.yaml:/app/config.yaml:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  agentmemory-app-internal:
+    image: node:20-bookworm-slim
+    working_dir: /workspace
+    depends_on:
+      - iii-engine-internal
+    env_file:
+      - ../.agentmemory/.env
+    environment:
+      III_ENGINE_URL: "ws://iii-engine-internal:49134"
+      III_REST_PORT: "3111"
+      III_STREAMS_PORT: "3112"
+      VIEWER_HOST: "0.0.0.0"
+      VIEWER_REST_HOST: "iii-engine-internal"
+      VIEWER_PROXY_TIMEOUT_MS: "120000"
+    command: ["node", "dist/index.mjs"]
+    volumes:
+      - ./:/workspace
+      - ./docs_internal:/workspace/docs_internal:ro
+      - ./imported_markdown_internal:/workspace/imported_markdown
+    ports:
+      - "0.0.0.0:3213:3113"
+    restart: unless-stopped
+
+volumes:
+  iii-data-internal:

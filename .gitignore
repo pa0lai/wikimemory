@@ -1,0 +1,34 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
+.claude/
+
+plugin/scripts/*.map
+plugin/scripts/*.d.mts
+data/
+.gstack/
+
+# Lock files — never commit (see feedback_no_lockfiles memory)
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+integrations/hermes/__pycache__/
+
+# Local research imports and archives
+*.zip
+imported_markdown/*
+!imported_markdown/readpaper_md/
+!imported_markdown/readpaper_md/**
+
+# Restored local/internal content from backup bundles
+docs_external/
+docs_internal/
+imported_markdown_internal/
+benchmark/results/
