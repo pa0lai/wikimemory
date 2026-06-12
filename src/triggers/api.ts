@@ -86,7 +86,7 @@ type MarkdownDoc = {
   uploaded?: boolean;
 };
 
-type SurveyItem = {
+export type SurveyItem = {
   title: string;
   summary: string;
   url: string;
@@ -94,7 +94,7 @@ type SurveyItem = {
   year?: string;
 };
 
-type SurveyResponseBody = {
+export type SurveyResponseBody = {
   topic: string;
   generatedAt: string;
   overview: SurveyItem[];
@@ -103,7 +103,7 @@ type SurveyResponseBody = {
   warnings?: string[];
 };
 
-type SurveyPaperImportPayload = {
+export type SurveyPaperImportPayload = {
   title?: string;
   summary?: string;
   url?: string;
@@ -411,6 +411,42 @@ async function fetchCrossrefSurvey(topic: string): Promise<SurveyItem[]> {
   });
 }
 
+export async function runWebSurvey(topic: string): Promise<SurveyResponseBody> {
+  const warnings: string[] = [];
+  const settled = await Promise.allSettled([
+    fetchWikipediaSurvey(topic),
+    fetchArxivSurvey(topic),
+    fetchCrossrefSurvey(topic),
+  ]);
+
+  const fallback = DEFAULT_SURVEY_RESPONSE;
+  const overview =
+    settled[0].status === "fulfilled" && settled[0].value.length > 0
+      ? settled[0].value
+      : fallback.overview;
+  const papers =
+    settled[1].status === "fulfilled" && settled[1].value.length > 0
+      ? settled[1].value
+      : fallback.papers;
+  const references =
+    settled[2].status === "fulfilled" && settled[2].value.length > 0
+      ? settled[2].value
+      : fallback.references;
+
+  if (settled[0].status === "rejected") warnings.push("Wikipedia 即時資料暫時不可用，已顯示示例結果。");
+  if (settled[1].status === "rejected") warnings.push("arXiv 即時資料暫時不可用，已顯示示例結果。");
+  if (settled[2].status === "rejected") warnings.push("Crossref 即時資料暫時不可用，已顯示示例結果。");
+
+  return {
+    topic,
+    generatedAt: new Date().toISOString(),
+    overview,
+    papers,
+    references,
+    warnings,
+  };
+}
+
 function renderAskSystemPrompt(): string {
   return [
     "You answer questions using agentmemory retrieval context.",
@@ -684,6 +720,90 @@ async function ingestUploadedDocument(opts: {
     storedPath: relative(IMPORTED_MARKDOWN_DIR, absPath),
     ingested: ingestResult,
     graph,
+  };
+}
+
+export async function importSurveyPapers(opts: {
+  sdk: ISdk;
+  kv: StateKV;
+  papers: SurveyPaperImportPayload[];
+  type?: string;
+  concepts?: string[];
+  chunkChars?: number;
+  maxChunksPerFile?: number;
+}): Promise<{
+  success: boolean;
+  imported: number;
+  requested: number;
+  results: Array<Record<string, unknown>>;
+}> {
+  const results: Array<Record<string, unknown>> = [];
+  let imported = 0;
+  for (const paper of opts.papers) {
+    const title = asNonEmptyString(paper.title) || "Untitled paper";
+    const sourceUrl = asNonEmptyString(paper.url);
+    const topic = asNonEmptyString(paper.topic) || "survey";
+    const pdfUrl = sourceUrl ? deriveArxivPdfUrl(sourceUrl) : null;
+    if (!sourceUrl || !pdfUrl) {
+      results.push({ title, success: false, error: "unsupported or missing paper URL" });
+      continue;
+    }
+    try {
+      const pdfRes = await fetch(pdfUrl, {
+        headers: { accept: "application/pdf", "user-agent": "WikiMemory/1.0" },
+      });
+      if (!pdfRes.ok) {
+        results.push({ title, success: false, pdfUrl, error: `pdf download failed: ${pdfRes.status}` });
+        continue;
+      }
+      const buffer = Buffer.from(await pdfRes.arrayBuffer());
+      const arxivId = sourceUrl.match(/\b\d{4}\.\d{4,5}(?:v\d+)?\b/i)?.[0] || "";
+      const preface = [
+        `# ${title}`,
+        "",
+        `Imported ReadPaper Markdown: survey-${slugifyForUpload(title)}.md`,
+        `source: ${sourceUrl}`,
+        `pdf_source: ${pdfUrl}`,
+        paper.year ? `year: ${paper.year}` : "",
+        `topic: ${topic}`,
+        arxivId ? `arxiv_id: ${arxivId}` : "",
+        "",
+        "## Abstract",
+        "",
+        paper.summary || "",
+        "",
+        "## Full text",
+        "",
+      ].filter(Boolean).join("\n");
+      const filename = `survey-paper-${slugifyForUpload(title)}.pdf`;
+      const result = await ingestUploadedDocument({
+        sdk: opts.sdk,
+        kv: opts.kv,
+        filename,
+        buffer,
+        type: typeof opts.type === "string" ? opts.type : "fact",
+        concepts: Array.isArray(opts.concepts) ? opts.concepts : [],
+        chunkChars: opts.chunkChars,
+        maxChunksPerFile: opts.maxChunksPerFile,
+        prependMarkdown: preface,
+      });
+      imported += 1;
+      results.push({ title, success: true, pdfUrl, storedPath: result.storedPath });
+    } catch (err) {
+      results.push({
+        title,
+        success: false,
+        pdfUrl,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return {
+    success: imported > 0,
+    imported,
+    requested: opts.papers.length,
+    results,
   };
 }
 
@@ -3054,78 +3174,16 @@ export function registerApiTriggers(
       if (!papers.length) {
         return { status_code: 400, body: { error: "papers is required" } };
       }
-
-      const results: Array<Record<string, unknown>> = [];
-      let imported = 0;
-      for (const paper of papers) {
-        const title = asNonEmptyString(paper.title) || "Untitled paper";
-        const sourceUrl = asNonEmptyString(paper.url);
-        const topic = asNonEmptyString(paper.topic) || "survey";
-        const pdfUrl = sourceUrl ? deriveArxivPdfUrl(sourceUrl) : null;
-        if (!sourceUrl || !pdfUrl) {
-          results.push({ title, success: false, error: "unsupported or missing paper URL" });
-          continue;
-        }
-        try {
-          const pdfRes = await fetch(pdfUrl, {
-            headers: { accept: "application/pdf", "user-agent": "WikiMemory/1.0" },
-          });
-          if (!pdfRes.ok) {
-            results.push({ title, success: false, pdfUrl, error: `pdf download failed: ${pdfRes.status}` });
-            continue;
-          }
-          const buffer = Buffer.from(await pdfRes.arrayBuffer());
-          const arxivId = sourceUrl.match(/\b\d{4}\.\d{4,5}(?:v\d+)?\b/i)?.[0] || "";
-          const preface = [
-            `# ${title}`,
-            "",
-            `Imported ReadPaper Markdown: survey-${slugifyForUpload(title)}.md`,
-            `source: ${sourceUrl}`,
-            `pdf_source: ${pdfUrl}`,
-            paper.year ? `year: ${paper.year}` : "",
-            `topic: ${topic}`,
-            arxivId ? `arxiv_id: ${arxivId}` : "",
-            "",
-            "## Abstract",
-            "",
-            paper.summary || "",
-            "",
-            "## Full text",
-            "",
-          ].filter(Boolean).join("\n");
-          const filename = `survey-paper-${slugifyForUpload(title)}.pdf`;
-          const result = await ingestUploadedDocument({
-            sdk,
-            kv,
-            filename,
-            buffer,
-            type: typeof req.body?.type === "string" ? req.body.type : "fact",
-            concepts: Array.isArray(req.body?.concepts) ? req.body.concepts : [],
-            chunkChars: req.body?.chunkChars,
-            maxChunksPerFile: req.body?.maxChunksPerFile,
-            prependMarkdown: preface,
-          });
-          imported += 1;
-          results.push({ title, success: true, pdfUrl, storedPath: result.storedPath });
-        } catch (err) {
-          results.push({
-            title,
-            success: false,
-            pdfUrl,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-
-      return {
-        status_code: 200,
-        body: {
-          success: imported > 0,
-          imported,
-          requested: papers.length,
-          results,
-        },
-      };
+      const result = await importSurveyPapers({
+        sdk,
+        kv,
+        papers,
+        type: typeof req.body?.type === "string" ? req.body.type : "fact",
+        concepts: Array.isArray(req.body?.concepts) ? req.body.concepts : [],
+        chunkChars: req.body?.chunkChars,
+        maxChunksPerFile: req.body?.maxChunksPerFile,
+      });
+      return { status_code: 200, body: result };
     },
   );
   sdk.registerTrigger({
@@ -3406,42 +3464,8 @@ export function registerApiTriggers(
       const authErr = checkAuth(req, secret);
       if (authErr) return authErr;
       const topic = asNonEmptyString(req.query_params?.["q"]) || DEFAULT_SURVEY_TOPIC;
-      const warnings: string[] = [];
-      const settled = await Promise.allSettled([
-        fetchWikipediaSurvey(topic),
-        fetchArxivSurvey(topic),
-        fetchCrossrefSurvey(topic),
-      ]);
-
-      const fallback = DEFAULT_SURVEY_RESPONSE;
-      const overview =
-        settled[0].status === "fulfilled" && settled[0].value.length > 0
-          ? settled[0].value
-          : fallback.overview;
-      const papers =
-        settled[1].status === "fulfilled" && settled[1].value.length > 0
-          ? settled[1].value
-          : fallback.papers;
-      const references =
-        settled[2].status === "fulfilled" && settled[2].value.length > 0
-          ? settled[2].value
-          : fallback.references;
-
-      if (settled[0].status === "rejected") warnings.push("Wikipedia 即時資料暫時不可用，已顯示示例結果。");
-      if (settled[1].status === "rejected") warnings.push("arXiv 即時資料暫時不可用，已顯示示例結果。");
-      if (settled[2].status === "rejected") warnings.push("Crossref 即時資料暫時不可用，已顯示示例結果。");
-
-      return {
-        status_code: 200,
-        body: {
-          topic,
-          generatedAt: new Date().toISOString(),
-          overview,
-          papers,
-          references,
-          warnings,
-        } satisfies SurveyResponseBody,
-      };
+      const result = await runWebSurvey(topic);
+      return { status_code: 200, body: result satisfies SurveyResponseBody };
     },
   );
   sdk.registerTrigger({

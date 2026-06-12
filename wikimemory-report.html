@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WikiMemory — 期末專案報告</title>
+  <style>
+    :root {
+      --bg: #F9F9F7;
+      --bg-alt: #F0F0EC;
+      --border: #111;
+      --border-light: #D4D4CF;
+      --ink: #111;
+      --ink-2: #333;
+      --ink-muted: #666;
+      --ink-faint: #999;
+      --accent: #CC0000;
+      --green: #2D6A4F;
+      --blue: #1D4E89;
+      --yellow: #B8860B;
+      --font-display: Georgia, 'Times New Roman', serif;
+      --font-body: Georgia, serif;
+      --font-ui: -apple-system, sans-serif;
+      --font-mono: 'SF Mono', 'Fira Code', monospace;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--ink-2);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    /* ─── COVER ─── */
+    .cover {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 80px 10vw;
+      border-bottom: 2px solid var(--border);
+      background-image: radial-gradient(circle, #D4D4CF 0.5px, transparent 0.5px);
+      background-size: 16px 16px;
+      position: relative;
+    }
+    .cover-label {
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 24px;
+    }
+    .cover h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      font-weight: 900;
+      line-height: 1.1;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .cover h1 span { color: var(--accent); }
+    .cover .subtitle {
+      font-size: 1.2rem;
+      color: var(--ink-muted);
+      font-style: italic;
+      margin-bottom: 48px;
+      max-width: 600px;
+    }
+    .cover-meta {
+      display: flex;
+      gap: 40px;
+      flex-wrap: wrap;
+    }
+    .cover-meta-item label {
+      display: block;
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 4px;
+    }
+    .cover-meta-item span {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .cover-accent-line {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--accent);
+    }
+
+    /* ─── LAYOUT ─── */
+    .page { max-width: 860px; margin: 0 auto; padding: 80px 40px; }
+    @media (max-width: 600px) { .page { padding: 48px 20px; } }
+
+    /* ─── SECTION ─── */
+    .section { margin-bottom: 72px; }
+    .section-label {
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: var(--ink);
+      margin-bottom: 20px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 10px;
+    }
+    h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 28px 0 10px;
+    }
+    p { margin-bottom: 14px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ─── CALLOUT ─── */
+    .callout {
+      border-left: 3px solid var(--accent);
+      background: var(--bg-alt);
+      padding: 16px 20px;
+      margin: 24px 0;
+      font-style: italic;
+      color: var(--ink-2);
+    }
+
+    /* ─── STATS GRID ─── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1px;
+      border: 1px solid var(--border);
+      margin: 32px 0;
+      background: var(--border);
+    }
+    .stat-card {
+      background: var(--bg);
+      padding: 24px 20px;
+      text-align: center;
+    }
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1;
+      display: block;
+    }
+    .stat-label {
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-top: 6px;
+      display: block;
+    }
+
+    /* ─── FEATURE CARDS ─── */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1px;
+      border: 1px solid var(--border);
+      margin: 32px 0;
+      background: var(--border);
+    }
+    .feature-card {
+      background: var(--bg);
+      padding: 24px;
+    }
+    .feature-card-tag {
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .tag-new { color: var(--accent); }
+    .tag-enhanced { color: var(--blue); }
+    .tag-base { color: var(--ink-faint); }
+    .feature-card h4 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* ─── TIMELINE ─── */
+    .timeline { margin: 32px 0; }
+    .tl-item {
+      display: flex;
+      gap: 20px;
+      padding-bottom: 28px;
+      position: relative;
+    }
+    .tl-item:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 19px;
+      top: 36px;
+      bottom: 0;
+      width: 1px;
+      background: var(--border-light);
+    }
+    .tl-dot {
+      width: 38px;
+      height: 38px;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .tl-body { flex: 1; padding-top: 6px; }
+    .tl-body strong { color: var(--ink); font-family: var(--font-ui); font-size: 13px; }
+    .tl-body p { font-size: 13px; color: var(--ink-muted); margin: 4px 0 0; }
+
+    /* ─── CODE BLOCK ─── */
+    pre {
+      background: var(--bg-alt);
+      border: 1px solid var(--border-light);
+      padding: 16px 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow-x: auto;
+      margin: 20px 0;
+      line-height: 1.6;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-alt);
+      padding: 1px 5px;
+      border: 1px solid var(--border-light);
+    }
+
+    /* ─── ARCH DIAGRAM ─── */
+    .arch-box {
+      border: 1px solid var(--border);
+      padding: 32px;
+      margin: 32px 0;
+      background: var(--bg-alt);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.9;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* ─── TABLE ─── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 24px 0;
+      font-size: 13px;
+    }
+    th {
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--border);
+      background: var(--bg-alt);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* ─── TAG PILL ─── */
+    .pill {
+      display: inline-block;
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border: 1px solid currentColor;
+      margin: 2px 2px;
+    }
+    .pill-red { color: var(--accent); }
+    .pill-blue { color: var(--blue); }
+    .pill-green { color: var(--green); }
+    .pill-gray { color: var(--ink-faint); }
+
+    /* ─── FOOTER ─── */
+    .report-footer {
+      border-top: 2px solid var(--border);
+      padding: 40px;
+      text-align: center;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      color: var(--ink-faint);
+      letter-spacing: 0.06em;
+    }
+    .report-footer a { color: var(--ink-muted); }
+
+    /* ─── DIVIDER ─── */
+    hr { border: none; border-top: 1px solid var(--border-light); margin: 40px 0; }
+
+    /* print */
+    @media print {
+      .cover { min-height: auto; padding: 40px; break-after: page; }
+      .section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     COVER
+══════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-accent-line"></div>
+  <div class="cover-label">期末專案報告 · 2026</div>
+  <h1>Wiki<span>Memory</span></h1>
+  <p class="subtitle">以 LLM Wiki 概念打造的研究型記憶工作台<br>基於 AgentMemory 框架的擴展實作</p>
+  <div class="cover-meta">
+    <div class="cover-meta-item">
+      <label>基礎框架</label>
+      <span>rohitg00 / agentmemory v0.9.12</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>LLM Provider</label>
+      <span>Gemini 3.1 Flash-Lite</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Embedding</label>
+      <span>Gemini Embedding-2 (768-dim)</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>技術棧</label>
+      <span>TypeScript · Node.js · iii runtime</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     BODY
+══════════════════════════════════════════ -->
+<div class="page">
+
+  <!-- ── 01 概念發想 ── -->
+  <div class="section">
+    <div class="section-label">01 — 概念發想</div>
+    <h2>從 LLM Wiki 到 WikiMemory</h2>
+
+    <p>
+      現代 LLM 研究者面臨一個共同困境：讀了大量論文、做了很多實驗，但這些知識像沙灘上的腳印，
+      被下一次對話的浪潮沖走。傳統筆記工具（Notion、Obsidian）是靜態的；
+      LLM 本身的上下文視窗是短暫的。兩者之間，缺少一個能夠<em>動態累積、語意檢索、
+      並與 AI 協作推理</em>的知識層。
+    </p>
+
+    <div class="callout">
+      「如果 Wikipedia 是人類協作的靜態知識庫，那麼 <strong>LLM Wiki</strong> 就應該是
+      一個能夠讓 AI 主動寫入、讀取、更新的動態知識圖譜——每一次研究行為都是一筆 commit。」
+    </div>
+
+    <p>
+      這個概念啟發了 WikiMemory：把每篇匯入的 arXiv 論文視為 wiki 條目，
+      把每一次問答視為一次知識蒸餾，把 LLM 的理解結果結晶為可重用的 Lesson 和 Crystal，
+      形成一個隨研究深入而不斷生長的 <strong>研究型記憶工作台</strong>。
+    </p>
+
+    <h3>靈感來源：AgentMemory</h3>
+    <p>
+      <a href="https://github.com/rohitg00/agentmemory" target="_blank">rohitg00/agentmemory</a>
+      是一個為 LLM Agent 設計的長期記憶基礎設施，提供語意檢索、知識圖譜、
+      記憶壓縮、Session 管理等核心能力。它解決的是「Agent 如何記住過去」的問題。
+    </p>
+    <p>
+      WikiMemory 在此基礎上做了一個關鍵的視角轉換：
+      <strong>從 Agent 的個人記憶，擴展為研究者的文獻知識庫</strong>。
+      把論文 PDF 當成觀察注入記憶系統，用知識圖譜串連論文間的引用與概念關係，
+      並提供以研究工作流程為導向的前端介面。
+    </p>
+  </div>
+
+  <!-- ── 02 系統架構 ── -->
+  <div class="section">
+    <div class="section-label">02 — 系統架構</div>
+    <h2>技術架構</h2>
+
+    <div class="arch-box">
+┌─────────────────────────────────────────────────────────────┐
+│                    WikiMemory Research Dashboard             │
+│                    ( src/viewer/index.html · port 3113 )     │
+│                                                             │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐  │
+│  │  問答 Chat│ │  文件 Doc │ │  Survey  │ │   圖譜 Graph │  │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────────┘  │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐  │
+│  │研究地圖  │ │  記憶庫  │ │ Lessons  │ │   Crystals   │  │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────────┘  │
+└─────────────────────┬───────────────────────────────────────┘
+                      │  HTTP Proxy (viewer/server.ts)
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│              iii Runtime  ( port 3111 )                     │
+│                                                             │
+│  AgentMemory Worker  ·  107 REST endpoints  ·  54 MCP tools │
+│                                                             │
+│  ┌─────────────┐  ┌──────────────┐  ┌───────────────────┐  │
+│  │  Memory KV  │  │  Graph KV    │  │  BM25 + Vector    │  │
+│  │  (39 entries)│  │ (61N / 50E) │  │  Triple-stream    │  │
+│  └─────────────┘  └──────────────┘  └───────────────────┘  │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │  Gemini 3.1 Flash-Lite  ·  Gemini Embedding-2 768d   │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+                      │  file_based KV
+                      ▼
+              data/state_store.db/
+              imported_markdown/uploaded/
+    </div>
+
+    <p>
+      系統分為三層：前端 Viewer（純 HTML/JS，無框架依賴）、
+      中間層 iii Runtime（TypeScript 函數即服務，處理所有業務邏輯），
+      以及底層的 file-based KV 儲存與 LLM Provider。
+    </p>
+
+    <table>
+      <thead><tr><th>元件</th><th>技術選擇</th><th>說明</th></tr></thead>
+      <tbody>
+        <tr><td>記憶儲存</td><td>file-based KV (.bin)</td><td>記憶條目、圖譜節點/邊、Session、Audit log 均以二進位 KV 持久化</td></tr>
+        <tr><td>向量搜索</td><td>Gemini Embedding-2 + 768維</td><td>每筆記憶在 ingest 時向量化，支援語意相似度檢索</td></tr>
+        <tr><td>全文搜索</td><td>BM25 (in-memory)</td><td>和向量搜索並行，互補查詢，支援中文關鍵字 fallback</td></tr>
+        <tr><td>圖譜</td><td>自定義 GraphNode/GraphEdge KV</td><td>論文間引用、概念依賴等關係以有向圖儲存</td></tr>
+        <tr><td>LLM</td><td>Gemini 3.1 Flash-Lite</td><td>問答、摘要、研究地圖、記憶壓縮</td></tr>
+        <tr><td>PDF 解析</td><td>arXiv PDF → Markdown</td><td>自動抓取 arXiv 全文 PDF，解析為 Markdown 存入文件庫</td></tr>
+        <tr><td>前端渲染</td><td>Canvas 2D + KaTeX</td><td>知識圖譜用 Canvas force simulation；數學公式用本地 KaTeX</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── 03 實作內容 ── -->
+  <div class="section">
+    <div class="section-label">03 — 實作內容</div>
+    <h2>在 AgentMemory 上做了什麼</h2>
+
+    <p>
+      以下功能均為在原始 agentmemory 倉庫基礎上<strong>新增或大幅改造</strong>的部分，
+      原始 repo 本身不包含這些研究工作流程的 UI 和 API。
+    </p>
+
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>Open-Web Survey 工作台</h4>
+        <p>輸入研究主題，即時查詢 Wikipedia、arXiv、Crossref 三個來源，
+        列出相關論文與概覽。勾選論文後一鍵匯入 PDF 全文並重建圖譜。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>論文 PDF 全文匯入</h4>
+        <p>自動抓取 arXiv PDF、用 parser 轉成 Markdown，
+        存入 <code>imported_markdown/uploaded/</code>，
+        並走既有 ingest 流程進入記憶與圖譜。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>論文快速比較</h4>
+        <p>文件 tab 的比較模式：勾選任兩篇論文，自動以 LLM 產生
+        研究問題、方法、資料集、結果、貢獻的結構化對比表。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>研究報告一鍵匯出</h4>
+        <p>整合研究地圖、實驗整理、反向提問、Crystals、Lessons，
+        自動合成一份完整 Markdown 研究報告並下載。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>確定性論文圖譜建構器</h4>
+        <p>不依賴 LLM 抽取，直接從論文記憶 metadata 解析 arXiv ID、
+        標題、來源，建立穩定的 paper → source → file 節點結構。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-new">NEW</div>
+        <h4>圖譜邊類型篩選</h4>
+        <p>知識圖譜側欄新增關係類型 checkbox，可單獨顯示/隱藏
+        references、depends_on、documents 等 8 種邊類型。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-enhanced">ENHANCED</div>
+        <h4>中文查詢檢索優化</h4>
+        <p>加入詞語正規化、論文標題 lexical fallback、arXiv ID boosting，
+        修正「Qwen3 技術報告在講什麼？」這類查詢無法命中的問題。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-enhanced">ENHANCED</div>
+        <h4>Research Dashboard Viewer</h4>
+        <p>原始 viewer 只有基本 memory 瀏覽；改造為含 16 個分頁的研究工作台，
+        加入 Markdown + LaTeX 渲染、收合 tab bar、深色模式。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-enhanced">ENHANCED</div>
+        <h4>擴展圖譜類型系統</h4>
+        <p>新增 <code>paper</code>、<code>source</code> 節點型別與
+        <code>documents</code>、<code>references</code>、<code>hosted_at</code>
+        邊類型，使論文知識圖譜結構更豐富。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card-tag tag-base">BASE</div>
+        <h4>AgentMemory 核心</h4>
+        <p>長期記憶儲存、語意檢索、Session 管理、記憶壓縮與鞏固、
+        Lessons/Crystals/Actions 等生命週期均來自原始 agentmemory 框架。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 04 開發歷程 ── -->
+  <div class="section">
+    <div class="section-label">04 — 開發歷程</div>
+    <h2>主要開發里程碑</h2>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot">🔬</div>
+        <div class="tl-body">
+          <strong>概念發想 — LLM Wiki</strong>
+          <p>研究者需要一個「會成長的知識庫」。發現 agentmemory 提供了理想的記憶基礎設施，
+          決定以此為底層，打造研究導向的工作台。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">⚙️</div>
+        <div class="tl-body">
+          <strong>基礎設施搭建</strong>
+          <p>Fork agentmemory，設定 Gemini embedding-2 (768d)，
+          建立 <code>imported_markdown/</code> 文件目錄，
+          擴展圖譜型別系統加入 paper/source 節點。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">📄</div>
+        <div class="tl-body">
+          <strong>論文匯入 Pipeline</strong>
+          <p>實作 Survey API（Wikipedia + arXiv + Crossref），
+          加入 PDF 抓取 + Markdown 轉換，
+          完成「搜尋 → 勾選 → 匯入全文 → 建圖」的完整流程。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">🧠</div>
+        <div class="tl-body">
+          <strong>檢索優化與問答</strong>
+          <p>加入中文查詢正規化、BM25 fallback、arXiv ID boosting，
+          修復語意向量無法命中中文問題的缺陷。
+          實作多輪 Chat API，整合記憶 + 圖譜 context。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">🖥️</div>
+        <div class="tl-body">
+          <strong>Viewer 大改造</strong>
+          <p>把原本簡易的 memory viewer 改造成 16 tab 研究工作台，
+          加入 Markdown + LaTeX 渲染（本地 KaTeX）、
+          深色模式、知識圖譜 Canvas force simulation。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">✨</div>
+        <div class="tl-body">
+          <strong>期末衝刺功能</strong>
+          <p>新增論文快速比較、研究報告一鍵匯出、
+          圖譜邊類型篩選、Tab bar 收合，
+          清理不完整的 stub 文件，確保 demo 展示品質。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 05 數據呈現 ── -->
+  <div class="section">
+    <div class="section-label">05 — 目前狀態</div>
+    <h2>系統現況數據</h2>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-num">35</span>
+        <span class="stat-label">Memory 條目</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num">3</span>
+        <span class="stat-label">匯入論文文件</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num">61</span>
+        <span class="stat-label">知識圖譜節點</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num">50</span>
+        <span class="stat-label">知識圖譜關係</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num">107</span>
+        <span class="stat-label">REST Endpoints</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-num">54</span>
+        <span class="stat-label">MCP Tools</span>
+      </div>
+    </div>
+
+    <h3>已匯入論文</h3>
+    <table>
+      <thead><tr><th>論文</th><th>大小</th><th>Memory 段數</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Distilling Feedback into Memory-as-a-Tool<br>
+          <span style="font-size:11px;color:var(--ink-faint);">ICLR 2026 MemAgents Workshop · arXiv:2601.05960v2</span></td>
+          <td>45.3 KB</td><td>14 段</td>
+        </tr>
+        <tr>
+          <td>Governed Memory: A Production Architecture for Multi-Agent Workflows<br>
+          <span style="font-size:11px;color:var(--ink-faint);">arXiv:2603.17787v1 · 2026</span></td>
+          <td>65.0 KB</td><td>20 段</td>
+        </tr>
+        <tr>
+          <td>WikiMemory Survey — LLM Memory for Research Workflows<br>
+          <span style="font-size:11px;color:var(--ink-faint);">自動生成的 survey 文件</span></td>
+          <td>3.7 KB</td><td>1 段</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>知識圖譜節點分佈</h3>
+    <table>
+      <thead><tr><th>節點類型</th><th>數量</th><th>說明</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill pill-blue">file</span></td><td>16</td><td>匯入的 Markdown 文件節點</td></tr>
+        <tr><td><span class="pill pill-blue">concept</span></td><td>10</td><td>LLM 抽取的研究概念</td></tr>
+        <tr><td><span class="pill pill-blue">pattern</span></td><td>10</td><td>識別到的設計模式</td></tr>
+        <tr><td><span class="pill pill-blue">library</span></td><td>9</td><td>技術框架/函式庫節點</td></tr>
+        <tr><td><span class="pill pill-red">paper</span></td><td>3</td><td>論文節點（WikiMemory 新增）</td></tr>
+        <tr><td><span class="pill pill-green">source</span></td><td>5</td><td>arXiv 等來源節點（WikiMemory 新增）</td></tr>
+        <tr><td><span class="pill pill-gray">person / function</span></td><td>8</td><td>研究者與函式節點</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ── 06 Demo 說明 ── -->
+  <div class="section">
+    <div class="section-label">06 — 展示流程</div>
+    <h2>Demo 建議路線</h2>
+
+    <p>以下是建議的 Demo 展示順序，每個步驟大約 1–2 分鐘：</p>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot" style="font-size:13px;font-weight:900;font-family:var(--font-ui);">1</div>
+        <div class="tl-body">
+          <strong>Survey 工作台</strong>
+          <p>切到 Survey tab → 輸入「LLM agent long-term memory」→ 點「開網 Survey」→ 展示 Wikipedia + arXiv + Crossref 即時結果 → 勾選一篇論文 → 點「匯入已選論文」，讓系統自動抓 PDF 全文。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot" style="font-size:13px;font-weight:900;font-family:var(--font-ui);">2</div>
+        <div class="tl-body">
+          <strong>問答系統</strong>
+          <p>切到問答 tab → 輸入「Governed Memory 架構如何解決記憶孤島？」→ 展示系統如何從記憶庫和圖譜中提取 context 並給出有引用的回答。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot" style="font-size:13px;font-weight:900;font-family:var(--font-ui);">3</div>
+        <div class="tl-body">
+          <strong>論文比較</strong>
+          <p>切到文件 tab → 點「比較論文」→ 勾選兩篇 PDF 全文 → 點「開始比較」→ 展示 LLM 產出的結構化對比表。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot" style="font-size:13px;font-weight:900;font-family:var(--font-ui);">4</div>
+        <div class="tl-body">
+          <strong>知識圖譜</strong>
+          <p>切到圖譜 tab → 展示 paper / source / concept 節點 → 用邊類型篩選只看 references 和 documents 關係 → 點一個節點展示側欄詳情。</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot" style="font-size:13px;font-weight:900;font-family:var(--font-ui);">5</div>
+        <div class="tl-body">
+          <strong>匯出研究報告</strong>
+          <p>切回文件 tab → 點「匯出研究報告」→ 展示自動下載的 Markdown 檔案，打開後展示包含研究地圖、實驗整理、Lessons 的完整報告。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 07 技術亮點 ── -->
+  <div class="section">
+    <div class="section-label">07 — 技術亮點</div>
+    <h2>值得關注的技術細節</h2>
+
+    <h3>Triple-Stream 混合檢索</h3>
+    <p>
+      每次問答同時使用三條搜索路徑：BM25 全文搜索、768 維向量語意搜索、
+      以及知識圖譜鄰居展開。三路結果以 retention score 加權合併，
+      確保語意不相似但關鍵字匹配的論文也能被找到。
+    </p>
+
+    <h3>確定性論文圖譜建構</h3>
+    <p>
+      傳統做法依賴 LLM 從文字中抽取圖譜節點，結果不穩定。
+      WikiMemory 加入了一個確定性 builder：直接解析論文記憶的 metadata
+      （arXiv ID、標題、URL），建立穩定的 <code>paper → hosted_at → source</code>
+      和 <code>file → documents → paper</code> 結構，不受 LLM 輸出品質影響。
+    </p>
+
+    <h3>記憶生命週期管理</h3>
+    <p>
+      每筆記憶有 decay rate，長期未被強化的記憶會被 auto-forget 清理。
+      重要的互動會被 crystallize 成 Crystal（凍結快照），
+      抽取出可重用的 Lesson（信心分從 0.6 衰減至 0），
+      形成知識精鍊的完整生命週期。
+    </p>
+
+    <h3>本地 KaTeX 數學公式渲染</h3>
+    <p>
+      論文中含有大量數學公式（<code>$...$</code>、<code>$$...$$</code>、
+      <code>\(...\)</code>），原始 viewer 無法渲染。
+      WikiMemory 在 viewer server 端設定嚴格 CSP（<code>font-src 'self'</code>），
+      並把 KaTeX 靜態資源本地化到 <code>/vendor/katex/</code>，
+      確保離線環境也能正確顯示公式。
+    </p>
+  </div>
+
+  <!-- ── 08 引用 ── -->
+  <div class="section">
+    <div class="section-label">08 — 參考文獻</div>
+    <h2>主要參考</h2>
+    <table>
+      <thead><tr><th>來源</th><th>說明</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><a href="https://github.com/rohitg00/agentmemory" target="_blank">rohitg00/agentmemory</a></td>
+          <td>基礎記憶框架，本專案的核心依賴（v0.9.12，Apache-2.0）</td>
+        </tr>
+        <tr>
+          <td>Distilling Feedback into Memory-as-a-Tool<br>
+          <em>arXiv:2601.05960v2，ICLR 2026 MemAgents Workshop</em></td>
+          <td>Memory-as-a-Tool 概念：將反饋轉為持久化可檢索規則</td>
+        </tr>
+        <tr>
+          <td>Governed Memory: A Production Architecture for Multi-Agent Workflows<br>
+          <em>arXiv:2603.17787v1，2026</em></td>
+          <td>多智能體記憶治理架構，雙記憶模型與分層路由機制</td>
+        </tr>
+        <tr>
+          <td><a href="https://katex.org" target="_blank">KaTeX</a></td>
+          <td>本地數學公式渲染函式庫</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div><!-- /page -->
+
+<!-- ══════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════ -->
+<div class="report-footer">
+  WikiMemory Research Dashboard &nbsp;·&nbsp;
+  基於 <a href="https://github.com/rohitg00/agentmemory" target="_blank">rohitg00/agentmemory</a> &nbsp;·&nbsp;
+  2026 期末專案
+</div>
+
+</body>
+</html>

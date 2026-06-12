@@ -246,7 +246,6 @@
       display: inline-block;
     }
     .tab-bar button.toggle-advanced {
-      margin-left: auto;
       color: var(--ink-faint);
     }
     .tab-bar button.advanced-tab {
@@ -254,6 +253,46 @@
     }
     .tab-bar.show-advanced button.advanced-tab {
       display: inline-block;
+    }
+    .tab-bar-collapse-btn {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--ink-faint);
+      padding: 10px 14px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tab-bar-collapse-btn:hover { color: var(--ink); }
+    .tab-bar-active-label {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 0 16px;
+      font-size: 11px;
+      font-family: var(--font-ui);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ink);
+    }
+    .tab-bar.tab-bar-collapsed {
+      height: 32px;
+      min-height: 32px;
+      overflow: hidden;
+    }
+    .tab-bar.tab-bar-collapsed > button:not(.tab-bar-collapse-btn) {
+      display: none !important;
+    }
+    .tab-bar.tab-bar-collapsed .tab-bar-active-label {
+      display: inline-flex;
+    }
+    .tab-bar.tab-bar-collapsed .tab-bar-collapse-btn {
+      padding: 6px 14px;
     }
     .quick-actions {
       display: flex;
@@ -1296,6 +1335,8 @@
     <button class="advanced-tab" title="專案側寫與統計" data-tab="profile">Profile</button>
     <button class="advanced-tab" title="回放單次 session 流程" data-tab="replay">Replay</button>
     <button class="toggle-advanced" title="顯示或隱藏進階分頁" data-action="toggle-advanced-tabs">進階 ▾</button>
+    <span class="tab-bar-active-label" id="tab-bar-active-label">—</span>
+    <button class="tab-bar-collapse-btn" id="tab-bar-collapse-btn" title="收合分頁列" data-action="toggle-tab-bar">▲</button>
   </div>
   <div id="tab-help" class="tab-help"></div>
   <div id="feature-strip" class="feature-strip"></div>
@@ -1456,6 +1497,7 @@
       activeTab: 'ask',
       ui: {
         showAdvancedTabs: false,
+        tabBarCollapsed: false,
         featureFlags: {
           graphExtraction: false,
           autoCompress: false,
@@ -1479,13 +1521,13 @@
         sessionId: '',
         sessionClosed: false
       },
-      documents: { loaded: false, items: [], selectedPath: '', selectedContent: '', summary: '', loading: false, uploadLoading: false, actionLoading: '', error: '' },
+      documents: { loaded: false, items: [], selectedPath: '', selectedContent: '', summary: '', loading: false, uploadLoading: false, actionLoading: '', error: '', compareMode: false, compareSelections: [], comparing: false, compareResult: '', compareError: '', exportingReport: false },
       survey: { loaded: false, topic: 'LLM memory for research workflows', result: null, selectedPapers: {}, loading: false, saving: false, importing: false, error: '', notice: '' },
       research: { loaded: false, query: '', map: '', memories: [], loading: false, error: '' },
       experiments: { loaded: false, query: '', report: '', memories: [], loading: false, error: '' },
       suggestions: { loaded: false, query: '', suggestions: '', memories: [], loading: false, error: '' },
       indexing: { loaded: false, status: null, rebuilding: false, buildingPapers: false, error: '', rebuildResult: null, paperBuildResult: null },
-      graph: { loaded: false, nodes: [], edges: [], stats: null, filters: {}, selectedNode: null },
+      graph: { loaded: false, nodes: [], edges: [], stats: null, filters: {}, edgeFilters: {}, selectedNode: null },
       memories: { loaded: false, items: [], search: '', typeFilter: '' },
       timeline: { loaded: false, observations: [], sessionId: '', minImportance: 0, page: 0, pageSize: 50 },
       sessions: { loaded: false, items: [], selectedId: null },
@@ -1501,6 +1543,8 @@
     };
     var savedAdvancedTabs = localStorage.getItem('agentmemory-viewer-advanced-tabs');
     setAdvancedTabsVisible(savedAdvancedTabs === '1', false);
+    var savedTabBarCollapsed = localStorage.getItem('agentmemory-viewer-tabbar-collapsed');
+    setTabBarCollapsed(savedTabBarCollapsed === '1', false);
 
     function setAdvancedTabsVisible(visible, persist) {
       state.ui.showAdvancedTabs = !!visible;
@@ -1514,6 +1558,23 @@
       if (persist) {
         try { localStorage.setItem('agentmemory-viewer-advanced-tabs', state.ui.showAdvancedTabs ? '1' : '0'); } catch (_) {}
       }
+    }
+    function setTabBarCollapsed(collapsed, persist) {
+      state.ui.tabBarCollapsed = !!collapsed;
+      var bar = document.getElementById('tab-bar');
+      if (bar) bar.classList.toggle('tab-bar-collapsed', state.ui.tabBarCollapsed);
+      var btn = document.getElementById('tab-bar-collapse-btn');
+      if (btn) btn.textContent = state.ui.tabBarCollapsed ? '▼' : '▲';
+      if (btn) btn.title = state.ui.tabBarCollapsed ? '展開分頁列' : '收合分頁列';
+      if (persist) {
+        try { localStorage.setItem('agentmemory-viewer-tabbar-collapsed', state.ui.tabBarCollapsed ? '1' : '0'); } catch (_) {}
+      }
+    }
+    function updateTabBarActiveLabel(tab) {
+      var label = document.getElementById('tab-bar-active-label');
+      if (!label) return;
+      var btn = document.querySelector('.tab-bar button[data-tab="' + tab + '"]');
+      label.textContent = btn ? btn.textContent : tab;
     }
     function renderTabHelp(tab) {
       var el = document.getElementById('tab-help');
@@ -1920,6 +1981,7 @@
         v.classList.toggle('active', v.id === 'view-' + tab);
       });
       renderTabHelp(tab);
+      updateTabBarActiveLabel(tab);
       loadTab(tab);
     }
 
@@ -2303,6 +2365,9 @@
       var types = {};
       state.graph.nodes.forEach(function(n) { types[n.type] = true; });
       state.graph.filters = types;
+      var edgeTypes = {};
+      state.graph.edges.forEach(function(e) { if (e.type) edgeTypes[e.type] = true; });
+      state.graph.edgeFilters = edgeTypes;
 
       renderGraphSidebar();
       initGraph();
@@ -2330,11 +2395,20 @@
       html += '<div style="text-align:center;flex:1;"><span style="font-size:28px;font-weight:900;font-family:var(--font-display);color:var(--ink);line-height:1;">' + edgeCount + '</span><div style="font-size:8px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.12em;font-family:var(--font-ui);font-weight:600;margin-top:4px;">Edges</div></div>';
       html += '</div>';
 
-      html += '<h3 style="margin-top:12px;font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);font-family:var(--font-ui);font-weight:700;">Filter by Type</h3>';
+      html += '<h3 style="margin-top:12px;font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);font-family:var(--font-ui);font-weight:700;">節點類型</h3>';
       Object.keys(state.graph.filters).forEach(function(type) {
         var color = NODE_COLORS[type] || '#666666';
-        html += '<label class="filter-item"><input type="checkbox" checked data-type="' + esc(type) + '"><span class="filter-dot" style="background:' + color + '"></span>' + esc(type) + '</label>';
+        var checked = state.graph.filters[type] !== false;
+        html += '<label class="filter-item"><input type="checkbox"' + (checked ? ' checked' : '') + ' data-filter-kind="node" data-type="' + esc(type) + '"><span class="filter-dot" style="background:' + color + '"></span>' + esc(type) + '</label>';
       });
+
+      if (Object.keys(state.graph.edgeFilters).length > 0) {
+        html += '<h3 style="margin-top:12px;font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--ink-muted);font-family:var(--font-ui);font-weight:700;">關係類型</h3>';
+        Object.keys(state.graph.edgeFilters).forEach(function(type) {
+          var checked = state.graph.edgeFilters[type] !== false;
+          html += '<label class="filter-item"><input type="checkbox"' + (checked ? ' checked' : '') + ' data-filter-kind="edge" data-type="' + esc(type) + '"><span class="filter-dot" style="background:#aaa;border-radius:0;height:2px;margin-top:6px;"></span>' + esc(type) + '</label>';
+        });
+      }
 
       html += '<div class="graph-legend"><h3>Legend</h3>';
       var shapeLabels = { rect: '&#9645;', circle: '&#9679;', diamond: '&#9670;', hexagon: '&#11042;' };
@@ -2355,7 +2429,11 @@
 
       sb.querySelectorAll('input[type="checkbox"]').forEach(function(cb) {
         cb.addEventListener('change', function() {
-          state.graph.filters[this.dataset.type] = this.checked;
+          if (this.dataset.filterKind === 'edge') {
+            state.graph.edgeFilters[this.dataset.type] = this.checked;
+          } else {
+            state.graph.filters[this.dataset.type] = this.checked;
+          }
           renderGraph();
         });
       });
@@ -2578,6 +2656,7 @@
         if (!existingEdges[e.id]) {
           state.graph.edges.push(e);
           graphSim.edges.push(e);
+          if (e.type && !state.graph.edgeFilters.hasOwnProperty(e.type)) state.graph.edgeFilters[e.type] = true;
         }
       });
       renderGraphSidebar();
@@ -2736,6 +2815,7 @@
         var t = nodeMap[e.targetNodeId];
         if (!s || !t) return;
         if (!state.graph.filters[s.type] || !state.graph.filters[t.type]) return;
+        if (e.type && state.graph.edgeFilters[e.type] === false) return;
 
         var edgeDimmed = searchActive && !(s.name.toLowerCase().includes(graphSearchTerm) || t.name.toLowerCase().includes(graphSearchTerm));
         var isConnectedToFocus = focusNodeId && (e.sourceNodeId === focusNodeId || e.targetNodeId === focusNodeId);
@@ -3433,21 +3513,53 @@
       var html = '<div class="workbench-grid">';
       html += '<div><div class="card-title">文件列表</div><div class="doc-meta" style="margin-bottom:8px;">共 ' + d.items.length + ' 份</div>';
       html += '<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">';
-      html += '<button class="btn btn-primary" data-action="upload-doc"' + (d.uploadLoading ? ' disabled' : '') + '>' + (d.uploadLoading ? 'Uploading...' : 'Upload') + '</button>';
-      html += '<input id="doc-upload-input" type="file" style="display:none;" accept=".docx,.pptx,.md,.markdown,.txt,.csv,.json">';
-      html += '<span style="font-size:12px;color:var(--ink-muted);">支援 docx、pptx、md、txt、csv、json。上傳後會直接 ingest，並增量更新圖譜。</span>';
+      if (!d.compareMode) {
+        html += '<button class="btn btn-primary" data-action="upload-doc"' + (d.uploadLoading ? ' disabled' : '') + '>' + (d.uploadLoading ? 'Uploading...' : 'Upload') + '</button>';
+        html += '<input id="doc-upload-input" type="file" style="display:none;" accept=".docx,.pptx,.md,.markdown,.txt,.csv,.json">';
+        html += '<button class="btn" data-action="toggle-compare-mode">比較論文</button>';
+        html += '<button class="btn" data-action="export-full-report"' + (d.exportingReport ? ' disabled' : '') + '>' + (d.exportingReport ? '產出中...' : '匯出研究報告') + '</button>';
+      } else {
+        var sel = d.compareSelections;
+        html += '<button class="btn btn-primary" data-action="run-compare"' + (sel.length !== 2 || d.comparing ? ' disabled' : '') + '>' + (d.comparing ? '比較中...' : '開始比較（' + sel.length + '/2）') + '</button>';
+        html += '<button class="btn" data-action="toggle-compare-mode">取消</button>';
+        html += '<span style="font-size:12px;color:var(--ink-muted);">勾選兩篇論文後點「開始比較」</span>';
+      }
       html += '</div>';
       html += '<div class="doc-list">';
       d.items.forEach(function(doc) {
-        html += '<button class="doc-row' + (doc.path === d.selectedPath ? ' active' : '') + '" data-action="select-doc" data-doc-path="' + esc(doc.path) + '">';
+        var isSelected = d.compareMode
+          ? d.compareSelections.indexOf(doc.path) !== -1
+          : doc.path === d.selectedPath;
+        if (d.compareMode) {
+          var disabled = !isSelected && d.compareSelections.length >= 2;
+          html += '<label class="doc-row' + (isSelected ? ' active' : '') + '" style="cursor:pointer;display:flex;align-items:flex-start;gap:8px;">';
+          html += '<input type="checkbox"' + (isSelected ? ' checked' : '') + (disabled ? ' disabled' : '') + ' data-action="toggle-compare-doc" data-doc-path="' + esc(doc.path) + '" style="margin-top:4px;flex-shrink:0;">';
+          html += '<div style="flex:1;min-width:0;">';
+        } else {
+          html += '<button class="doc-row' + (isSelected ? ' active' : '') + '" data-action="select-doc" data-doc-path="' + esc(doc.path) + '">';
+        }
         html += '<div class="doc-title">' + esc(doc.title) + '</div>';
         html += '<div class="doc-meta">' + esc(doc.path) + '</div>';
         html += '<div class="ask-meta" style="margin-top:6px;"><span>' + Math.round((doc.size || 0) / 1024) + ' KB</span><span>' + (doc.memoryCount || 0) + ' 段</span><span>' + (doc.graphNodeCount || 0) + ' 節點</span><span>' + (doc.graphEdgeCount || 0) + ' 關係</span>' + (doc.uploaded ? '<span>已上傳</span>' : '') + '</div>';
-        html += '</button>';
+        if (d.compareMode) {
+          html += '</div></label>';
+        } else {
+          html += '</button>';
+        }
       });
       html += '</div></div>';
       html += '<div class="answer-card">';
-      if (!d.selectedPath) {
+      if (d.compareMode) {
+        html += '<div class="card-title">論文比較</div>';
+        if (d.compareError) html += '<div style="color:var(--red);font-size:12px;margin-bottom:8px;">' + esc(d.compareError) + '</div>';
+        if (d.comparing) {
+          html += '<div style="color:var(--ink-muted);font-size:13px;">正在比較中，請稍候…</div>';
+        } else if (d.compareResult) {
+          html += '<div class="report-output">' + renderMarkdown(d.compareResult) + '</div>';
+        } else {
+          html += '<div class="source-preview">從左側勾選兩篇論文，點「開始比較」後，系統會自動產生結構化對比表（方法、資料集、結論、主要差異）。</div>';
+        }
+      } else if (!d.selectedPath) {
         html += '<div class="card-title">文件預覽</div><div class="source-preview">選左邊文件後，可以閱讀內容或產生摘要。</div>';
       } else {
         html += '<div class="card-title">' + esc(d.selectedPath) + '</div>';
@@ -3591,6 +3703,144 @@
         state.documents.error = err && err.message ? err.message : 'Delete failed.';
       } finally {
         state.documents.actionLoading = '';
+        renderDocuments();
+      }
+    }
+
+    function toggleCompareMode() {
+      var d = state.documents;
+      d.compareMode = !d.compareMode;
+      d.compareSelections = [];
+      d.compareResult = '';
+      d.compareError = '';
+      if (!d.compareMode) d.selectedPath = '';
+      renderDocuments();
+    }
+
+    function toggleCompareDoc(path) {
+      var d = state.documents;
+      var idx = d.compareSelections.indexOf(path);
+      if (idx !== -1) {
+        d.compareSelections.splice(idx, 1);
+      } else if (d.compareSelections.length < 2) {
+        d.compareSelections.push(path);
+      }
+      renderDocuments();
+    }
+
+    async function runCompare() {
+      var d = state.documents;
+      if (d.compareSelections.length !== 2 || d.comparing) return;
+      d.comparing = true;
+      d.compareResult = '';
+      d.compareError = '';
+      renderDocuments();
+      try {
+        var prompt = '請以 Markdown 表格和分節標題，對以下兩份文件進行結構化學術比較：\n\n文件一：' + d.compareSelections[0] + '\n文件二：' + d.compareSelections[1] + '\n\n請逐一比較以下面向：\n1. 研究問題與目標\n2. 方法與技術\n3. 資料集與實驗設置\n4. 主要結果與數字\n5. 核心貢獻與創新點\n6. 限制與未來方向\n7. 整體評估（一句話）\n\n最後加一段「主要差異總結」。';
+        var res = await apiPost('chat', { question: prompt, paths: d.compareSelections });
+        if (!res || (!res.answer && !res.response && !res.content)) throw new Error('比較失敗，請稍後再試');
+        d.compareResult = res.answer || res.response || res.content || '';
+      } catch (err) {
+        d.compareError = err && err.message ? err.message : '比較失敗。';
+      } finally {
+        d.comparing = false;
+        renderDocuments();
+      }
+    }
+
+    async function exportFullReport() {
+      var d = state.documents;
+      if (d.exportingReport) return;
+      d.exportingReport = true;
+      d.error = '';
+      renderDocuments();
+      try {
+        var now = new Date();
+        var dateStr = now.toISOString().slice(0, 10);
+        var lines = [];
+        lines.push('# WikiMemory 研究報告');
+        lines.push('');
+        lines.push('生成時間：' + now.toLocaleString('zh-TW'));
+        lines.push('');
+        lines.push('---');
+        lines.push('');
+
+        var resMap = await apiPost('research-map', { query: '' });
+        if (resMap && (resMap.map || resMap.result)) {
+          lines.push('## 研究地圖');
+          lines.push('');
+          lines.push(resMap.map || resMap.result || '');
+          lines.push('');
+          lines.push('---');
+          lines.push('');
+        }
+
+        var resExp = await apiPost('experiments', { query: '' });
+        if (resExp && (resExp.report || resExp.result)) {
+          lines.push('## 實驗整理');
+          lines.push('');
+          lines.push(resExp.report || resExp.result || '');
+          lines.push('');
+          lines.push('---');
+          lines.push('');
+        }
+
+        var resSug = await apiPost('suggestions', { query: '' });
+        if (resSug && (resSug.suggestions || resSug.result)) {
+          lines.push('## 反向提問 / 研究方向');
+          lines.push('');
+          lines.push(resSug.suggestions || resSug.result || '');
+          lines.push('');
+          lines.push('---');
+          lines.push('');
+        }
+
+        var resCrystals = await apiGet('crystals');
+        if (resCrystals && resCrystals.crystals && resCrystals.crystals.length) {
+          lines.push('## 結晶化成果（Crystals）');
+          lines.push('');
+          resCrystals.crystals.forEach(function(c) {
+            lines.push('### ' + (c.narrative ? c.narrative.slice(0, 60) : c.id));
+            lines.push('');
+            if (c.narrative) { lines.push(c.narrative); lines.push(''); }
+            if (c.keyOutcomes && c.keyOutcomes.length) {
+              lines.push('**主要成果：**');
+              c.keyOutcomes.forEach(function(o) { lines.push('- ' + o); });
+              lines.push('');
+            }
+            if (c.lessons && c.lessons.length) {
+              lines.push('**教訓：**');
+              c.lessons.forEach(function(l) { lines.push('- ' + l); });
+              lines.push('');
+            }
+          });
+          lines.push('---');
+          lines.push('');
+        }
+
+        var resLessons = await apiGet('lessons');
+        if (resLessons && resLessons.lessons && resLessons.lessons.length) {
+          lines.push('## Lessons（可重用規則）');
+          lines.push('');
+          resLessons.lessons.forEach(function(l) {
+            lines.push('- **[信心 ' + Math.round((l.confidence || 0) * 100) + '%]** ' + l.content);
+          });
+          lines.push('');
+        }
+
+        var markdown = lines.join('\n');
+        var blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'wikimemory-report-' + dateStr + '.md';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function() { URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
+      } catch (err) {
+        d.error = '匯出報告失敗：' + (err && err.message ? err.message : String(err));
+      } finally {
+        d.exportingReport = false;
         renderDocuments();
       }
     }
@@ -5184,6 +5434,10 @@
         setAdvancedTabsVisible(!state.ui.showAdvancedTabs, true);
         return;
       }
+      if (action === 'toggle-tab-bar') {
+        setTabBarCollapsed(!state.ui.tabBarCollapsed, true);
+        return;
+      }
       if (action === 'quick-refresh-graph') {
         state.graph.loaded = false;
         switchTab('graph');
@@ -5286,6 +5540,22 @@
       }
       if (action === 'delete-doc') {
         deleteDocument();
+        return;
+      }
+      if (action === 'toggle-compare-mode') {
+        toggleCompareMode();
+        return;
+      }
+      if (action === 'toggle-compare-doc') {
+        toggleCompareDoc(target.getAttribute('data-doc-path') || '');
+        return;
+      }
+      if (action === 'run-compare') {
+        runCompare();
+        return;
+      }
+      if (action === 'export-full-report') {
+        exportFullReport();
         return;
       }
       if (action === 'run-research') {
@@ -5627,6 +5897,7 @@
     window.addEventListener('pagehide', endAskSessionOnUnload);
     renderFeatureStrip();
     renderTabHelp(state.activeTab);
+    updateTabBarActiveLabel(state.activeTab);
     loadTab(state.activeTab);
     connectWs();
     startDashboardAutoRefresh();

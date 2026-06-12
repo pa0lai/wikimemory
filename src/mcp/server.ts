@@ -10,6 +10,11 @@ import type {
 } from "../types.js";
 import { getVisibleTools } from "./tools-registry.js";
 import { timingSafeCompare } from "../auth.js";
+import {
+  importSurveyPapers,
+  runWebSurvey,
+  type SurveyPaperImportPayload,
+} from "../triggers/api.js";
 
 type McpResponse = {
   status_code: number;
@@ -37,6 +42,16 @@ function parseCsvList(value: unknown): string[] {
       .filter(Boolean);
   }
   return [];
+}
+
+function parseJsonArray<T>(value: unknown): T[] | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as T[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function registerMcpEndpoints(
@@ -215,6 +230,53 @@ export function registerMcpEndpoints(
             const result = await sdk.trigger({
               function_id: "mem::ingest-docs",
               payload,
+            });
+            return {
+              status_code: 200,
+              body: {
+                content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+              },
+            };
+          }
+
+          case "web_survey": {
+            if (typeof args.topic !== "string" || !args.topic.trim()) {
+              return {
+                status_code: 400,
+                body: { error: "topic is required for web_survey" },
+              };
+            }
+            const result = await runWebSurvey(args.topic.trim());
+            return {
+              status_code: 200,
+              body: {
+                content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+              },
+            };
+          }
+
+          case "import_survey_papers": {
+            const papers = parseJsonArray<SurveyPaperImportPayload>(args.papersJson);
+            if (!papers || !papers.length) {
+              return {
+                status_code: 400,
+                body: {
+                  error:
+                    "papersJson is required for import_survey_papers and must be a JSON array",
+                },
+              };
+            }
+            const concepts = parseCsvList(args.concepts);
+            const chunkChars = asNumber(args.chunkChars);
+            const maxChunksPerFile = asNumber(args.maxChunksPerFile);
+            const result = await importSurveyPapers({
+              sdk,
+              kv,
+              papers,
+              type: typeof args.type === "string" && args.type.trim() ? args.type.trim() : "fact",
+              concepts,
+              chunkChars,
+              maxChunksPerFile,
             });
             return {
               status_code: 200,

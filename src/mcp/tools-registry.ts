@@ -112,6 +112,53 @@ export const CORE_TOOLS: McpToolDef[] = [
     },
   },
   {
+    name: "web_survey",
+    description:
+      "Run an open-web literature survey for a research topic. Returns background context from Wikipedia, relevant paper leads from arXiv, and follow-up references from Crossref.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: {
+          type: "string",
+          description: "Research topic or keyword to survey",
+        },
+      },
+      required: ["topic"],
+    },
+  },
+  {
+    name: "import_survey_papers",
+    description:
+      "Import selected survey papers into WikiMemory. Pass papersJson as a JSON array copied from web_survey results; each item should include title, summary, url, source, year, and optional topic.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        papersJson: {
+          type: "string",
+          description: "JSON array of selected paper objects from web_survey",
+        },
+        type: {
+          type: "string",
+          description:
+            "Memory type: pattern, preference, architecture, bug, workflow, or fact (default fact)",
+        },
+        concepts: {
+          type: "string",
+          description: "Comma-separated concepts to tag imported papers",
+        },
+        chunkChars: {
+          type: "number",
+          description: "Max characters per chunk (default 5000)",
+        },
+        maxChunksPerFile: {
+          type: "number",
+          description: "Max chunks per file (default 30)",
+        },
+      },
+      required: ["papersJson"],
+    },
+  },
+  {
     name: "memory_file_history",
     description: "Get past observations about specific files.",
     inputSchema: {
@@ -927,6 +974,8 @@ export const V010_SLOTS_TOOLS: McpToolDef[] = [
 const ESSENTIAL_TOOLS = new Set([
   "memory_save",
   "memory_recall",
+  "web_survey",
+  "import_survey_papers",
   "memory_consolidate",
   "memory_smart_search",
   "memory_sessions",
